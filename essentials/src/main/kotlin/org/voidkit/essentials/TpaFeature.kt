@@ -102,7 +102,7 @@ class TpaFeature : Feature() {
         // 玩家名剥过颜色码，防止有人改名成 "&c系统" 之类冒充提示。
         target.sendSystemMessage(
             Text.legacy(
-                "&8&m──────&r &e传送请求 &8&m──────\n" +
+                "&8────── &e传送请求 &8──────&r\n" +
                     "  &f${Text.strip(from.gameProfile.name)} &7" +
                     (if (here) "请求你传送到他那里" else "请求传送到你这里") + "\n" +
                     "  &8[&a&l接受&8](run:/tpaccept ${request.token} \"&7点一下同意\")  " +

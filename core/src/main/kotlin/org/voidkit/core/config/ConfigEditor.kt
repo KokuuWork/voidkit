@@ -70,6 +70,11 @@ object ConfigEditor {
         }
         int(json, "autoSaveSeconds", 30, 3600)?.let { cfg.autoSaveSeconds = it; changed += "autoSaveSeconds" }
 
+        json.get("messagePrefix")?.takeIf { it.isJsonPrimitive && it.asJsonPrimitive.isString }
+            ?.asString?.takeIf { VoidkitConfig.validMessagePrefix(it) }?.let {
+                cfg.messagePrefix = it
+                changed += "messagePrefix"
+            }
         text(json, "language", 32)?.let {
             cfg.language = org.voidkit.core.api.VoidkitLang.normalize(it)
             changed += "language"

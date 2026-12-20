@@ -12,6 +12,7 @@ import org.voidkit.core.api.VoidkitLang
  * | 字段 | 谁在用 |
  * |---|---|
  * | [language] | 内核（[VoidkitLang]） |
+ * | [messagePrefix] | [org.voidkit.core.util.Msg] 的统一消息前缀 |
  * | [features] | 内核（[org.voidkit.core.core.PluginRegistry]） |
  * | [worldNames] | 内核的 `%world%` 变量（聊天/TAB/记分牌/面板共用） |
  * | [recordIps] / [maxJoinLogEntries] | 内核的玩家追踪模块 |
@@ -49,6 +50,9 @@ class VoidkitConfig {
      * 缺词条时自动回退中文，不会出现空白或裸 key。
      */
     var language: String = VoidkitLang.ZH_CN
+
+    /** 统一消息前缀，保留尾随空格。空字符串明确表示不显示前缀。 */
+    var messagePrefix: String = DEFAULT_MESSAGE_PREFIX
 
     /** 按 [org.voidkit.core.api.Feature.id] 开关模块；未出现的用其 defaultEnabled。 */
     var features: MutableMap<String, Boolean> = linkedMapOf()
@@ -124,6 +128,7 @@ class VoidkitConfig {
         if (features == null) features = linkedMapOf()
         features.remove("core")
         if (language == null || language.isBlank()) language = VoidkitLang.ZH_CN
+        if (!validMessagePrefix(messagePrefix)) messagePrefix = DEFAULT_MESSAGE_PREFIX
         // 只用 null 判定：**空 map 是用户的有意选择**（全部显示路径原文），不能覆盖
         if (worldNames == null) worldNames = LinkedHashMap(DEFAULT_WORLD_NAMES)
         if (maxJoinLogEntries <= 0) maxJoinLogEntries = 20000
@@ -131,6 +136,11 @@ class VoidkitConfig {
     }
 
     companion object {
+        const val DEFAULT_MESSAGE_PREFIX = "&3[&bVoidkit&3] "
+
+        internal fun validMessagePrefix(value: String?): Boolean =
+            value != null && value.length <= 128 && value.none { it.isISOControl() }
+
         /**
          * [worldNames] 的出厂默认值：原版三个维度给中文名。
          *

@@ -20,6 +20,8 @@ object ConfigComments {
     val CORE: Map<String, String> = mapOf(
         "language" to "界面语言：zh_cn（默认）/ en_us。\n" +
             "词表在 voidkit/lang/ 下，可以直接改；缺词条自动回退中文。",
+        "messagePrefix" to "游戏提示前缀。例：&6[&e星屿工坊&6] （末尾留一个空格，和正文分开）。\n" +
+            "支持 & 颜色码。填空字符串 \"\" 可隐藏前缀。限单行 128 个字符，改完执行 /vk reload。",
         "features" to "模块开关。键是模块 id，值 false 表示停用该模块；没写的模块用自身默认状态。\n" +
             "游戏内 /voidkit features 可查看全部 id 与当前状态。",
         "worldNames" to "维度显示名，供 %world% 变量使用（聊天 / TAB / 记分牌 / 面板共用）。\n" +

@@ -268,6 +268,7 @@ object ApiDefaults {
                     "apiRateLimitPerSecond", web.rateLimitPerSecond,
                     // 内核自己的配置
                     "language", c.language,
+                    "messagePrefix", c.messagePrefix,
                     "features", c.features,
                     "worldNames", c.worldNames,
                     "recordIps", c.recordIps,
