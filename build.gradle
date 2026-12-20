@@ -23,7 +23,7 @@ plugins {
 //   * Forge 1.21.1 **没有 FakePlayer 类**（NeoForge 有）—— 见 ForgePlatform.kt
 // ==============================================================
 ext {
-    voidkitVersion = '0.1.0-beta.6'
+    voidkitVersion = '0.1.0-beta.7'
     voidkitGroup = 'org.voidkit'
     voidkitAuthors = 'Kokuu Studio'
     voidkitLicense = 'MIT'

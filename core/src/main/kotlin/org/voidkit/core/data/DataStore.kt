@@ -57,6 +57,7 @@ class DataStore private constructor(private val root: Path) {
     private val profiles = ConcurrentHashMap<UUID, PlayerProfile>()
     private val names = ConcurrentHashMap<String, UUID>()
     private val dirty = AtomicBoolean(false)
+    private val readFailures = ConcurrentHashMap.newKeySet<Path>()
 
     val joinLog = JoinLog(root.resolve("logs").resolve("joins.jsonl"))
 
@@ -74,15 +75,24 @@ class DataStore private constructor(private val root: Path) {
 
     // ---------- 全局数据 ----------
 
-    private fun loadGlobal() {
-        val file = root.resolve("global.json")
-        if (!Files.exists(file)) return
-        runCatching {
+    private fun <T : Any> readData(file: Path, type: Class<T>, normalize: (T) -> Unit): T? {
+        if (file in readFailures) return null
+        return try {
+            if (Files.notExists(file, java.nio.file.LinkOption.NOFOLLOW_LINKS)) return null
             Files.newBufferedReader(file, StandardCharsets.UTF_8).use { reader ->
-                GSON.fromJson(reader, GlobalData::class.java)?.let { global = it }
+                requireNotNull(GSON.fromJson(reader, type)) { "文件为空或 JSON 为 null" }
+            }.also(normalize)
+        } catch (e: Exception) {
+            if (readFailures.add(file)) {
+                VoidkitCore.LOG.error("读取 $file 失败，已禁止本次运行覆盖原文件。临时数据不会保存，请修复文件后重启服务端", e)
             }
-        }.onFailure { VoidkitCore.LOG.warn("读取 global.json 失败: {}", it.message) }
-        global.normalize()
+            null
+        }
+    }
+
+    private fun loadGlobal() {
+        global = readData(root.resolve("global.json"), GlobalData::class.java) { it.normalize() }
+            ?: GlobalData().also { it.normalize() }
     }
 
     fun saveGlobal() {
@@ -162,15 +172,7 @@ class DataStore private constructor(private val root: Path) {
 
     private fun loadProfile(uuid: UUID): PlayerProfile? {
         val file = playersDir.resolve("$uuid.json")
-        if (!Files.exists(file)) return null
-        val profile = runCatching {
-            Files.newBufferedReader(file, StandardCharsets.UTF_8).use { reader ->
-                GSON.fromJson(reader, PlayerProfile::class.java)
-            }
-        }.onFailure { VoidkitCore.LOG.warn("读取玩家档案失败 {}: {}", uuid, it.message) }.getOrNull()
-            ?: return null
-
-        profile.normalize()
+        val profile = readData(file, PlayerProfile::class.java) { it.normalize() } ?: return null
         profile.uuid = uuid.toString()
         if (profile.lastName.isNotBlank()) names[profile.lastName.lowercase()] = uuid
         profile.knownNames.forEach { names.putIfAbsent(it.lowercase(), uuid) }
@@ -202,6 +204,10 @@ class DataStore private constructor(private val root: Path) {
     // ---------- 落盘工具 ----------
 
     private fun writeJson(file: Path, value: Any): Boolean {
+        if (file in readFailures) {
+            markDirty()
+            return false
+        }
         try {
             Files.createDirectories(file.parent)
             val tmp = file.resolveSibling("${file.fileName}.tmp")

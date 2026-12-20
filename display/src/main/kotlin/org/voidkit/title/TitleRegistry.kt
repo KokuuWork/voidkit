@@ -104,7 +104,6 @@ object TitleRegistry {
             title.normalize()
             if (title.display.isBlank()) title.display = "&7[$id]"
         }
-        save()
         VoidkitCore.LOG.info("称号数据就绪：{} 个称号", titles.size)
     }
 
