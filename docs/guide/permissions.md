@@ -1,160 +1,163 @@
-# 权限节点参考
+# 怎样给玩家授权
 
-授权时先看命令检查哪些节点。下表按未触发 OP 放行的玩家说明。
+**权限节点**是服务器用来判断能否执行某项操作的名称。例如，`voidkit.command.fly` 控制玩家能否给自己开关飞行。复制节点时要保留完整的英文和英文句点。
 
-| 类型 | 判定 | 默认 | 典型 |
-|---|---|---|---|
-| **玩家命令** | 直接查节点；节点若被登记为「公开」则**默认放行** | 开放 | `/warp` `/spawn` `/home` `/tpa` |
-| **部分管理命令** | `voidkit.admin` 或命令自己的节点，任一命中即放行 | 关闭 | `/setwarp` `/setspawn` `/tphere` |
-| **专用权限** | 直接检查指定节点，仍要满足父命令要求 | 关闭 | `/eco` `/announce` `/vperf` |
+- **普通账号**可以查看自己的权限。打开聊天栏，输入 `/perm check voidkit.command.fly`，就能看到飞行权限的判定结果。
+- **管理员**可以给玩家或组分配权限。组是一批共用同一套权限的玩家。多人需要同一项权限时，给组授权更方便。
+- **原版管理员（OP）**由服务器授予管理等级。默认配置下，等级至少为 2 的 OP 会跳过节点检查。验证普通玩家能做什么时，请用没有 OP 身份的账号。
 
-**权限升级提醒**　0.1.0-beta.6 修复了普通授权可能连带开放子节点的问题。使用内置权限的服务器请更新 `voidkit_essentials` 和同版主套件。升级后用非 OP 账号核对 `/perm check voidkit.inspector.rollback` 和 `/perm check voidkit.inspector.purge`。只负责查询的账号应显示无权限。检查组继承、临时权限和显式通配，避免给查询人员授权 `*` 或整个模块。
+主套件 0.1.0-beta.8 中，给玩家 `voidkit.economy.balance` 只允许查询自己的余额和排行榜。要查别人，还要授予 `voidkit.economy.balance.others`。同样的规则适用于审计和反作弊的子节点。
 
-从 0.1.0-beta.6 开始，内置权限系统对 `voidkit` 和 `voidkit.` 开头的普通授权只匹配完整节点。旧配置依赖父节点授权时，请逐项补齐实际需要的子节点。开启通配时，`*` 匹配全部权限，`voidkit.home.*` 匹配该前缀的子节点，不包含父节点本身。为防止升级意外放行，旧否定前缀仍拦截其子节点。其他命名空间保留原有前缀规则。关闭通配时只匹配完整节点。
+## 给一组玩家开放飞行
 
-## 公开节点：默认开、可关闭
+管理员逐行执行，替换玩家名。若 `pilot` 已存在，先用 `/perm group pilot` 核对现有权限，跳过创建。使用附加组可以保留原主组。
 
-「公开节点」是为「装上就能用」准备的：像 `/warp` `/spawn` 这种玩家日常命令，
-如果默认值也是拒绝，服主装完套件还得先把权限配一遍，普通玩家才能回城 —— 这不合理。
-
-所以这些节点被登记为**公开**：
-
-- **零配置下对所有玩家生效**（不装/关掉权限模块也一样，见下）；
-- 服主想关掉某个组，在该组加一条**否定节点**即可：
-
-```jsonc
-// 例：禁止 vip 组使用 /warp
-{ "groups": { "vip": { "permissions": ["-voidkit.command.warp"] } } }
+```text
+/perm create pilot
+/perm group pilot prefix &b[飞行员]
+/perm group pilot weight 15
+/perm group pilot add voidkit.command.fly
+/perm user Alex addgroup pilot
+/perm user Alex
 ```
 
-> ⚠️ 否定（`-节点`）**优先于**公开默认值 —— 判定顺序是
-> 「OP 放行（如启用）→ 玩家节点 → 各组按权重 → **公开节点** → 默认值」。同一玩家或同一组内有多条匹配时，最后一条生效。
-> 所以公开节点只是「没配置时的默认值」，不是「绕过权限」。
+请 Alex 用非 OP 身份执行以下命令。最后一行只切换自己的飞行，再执行一次关闭。
 
-### 没装权限模块时怎么算？
+```text
+/perm
+/perm nodes
+/perm check voidkit.command.fly
+/fly
+```
 
-没装/关掉权限模块（在 `voidkit_essentials` 里）时，内核用「只认原版 OP」的兜底实现，
-但**公开节点依然放行**。也就是说：
+移除 Alex 的附加组用 `/perm user Alex delgroup pilot`。如果只想开放半小时，可直接用 `/perm user Alex grant voidkit.command.fly 30`。临时授权到期后，玩家仍可能从其他组取得权限。
 
-| 场景 | `/warp`（公开） | `/setwarp`（管理） |
-|---|---|---|
-| 没装权限模块，普通玩家 | ✅ 可用 | ❌ 拒绝 |
-| 没装权限模块，OP | ✅ | ✅ |
-| 装了权限模块，默认组 | ✅（可用 `-节点` 关） | ❌ 除非给节点 |
-| 装了权限模块，带 `voidkit.admin` | ✅ | ✅ |
+## 查看、调整和撤销授权
 
-## 公开节点一览
-
-`/tablinks` 仅限游戏内玩家使用，无独立权限节点。
-
-| 节点 | 命令 | 模块 |
-|---|---|---|
-| `voidkit.command.home` | `/sethome` `/home` `/delhome` `/homes` | essentials |
-| `voidkit.command.warp` | `/warp` `/warps` | essentials |
-| `voidkit.command.spawn` | `/spawn` | essentials |
-| `voidkit.command.back` | `/back` | essentials |
-| `voidkit.command.tpa` | `/tpa` `/tpahere` `/tpaccept` `/tpdeny` `/tpacancel` | essentials |
-| `voidkit.command.info` | `/who` `/seen` `/playtime` `/tps` | essentials |
-| `voidkit.command.hat` | `/hat` | essentials |
-| `voidkit.command.enderchest` | `/enderchest`（打开自己的） | essentials |
-| `voidkit.command.workbench` | `/workbench` | essentials |
-| `voidkit.command.title` | `/vtitle` `/vtitle list` `/vtitle set` `/vtitle clear` | title |
-| `voidkit.menu.use` | `/menu [名字]`、右键绑定物品（可另配节点） | display |
-| `voidkit.economy.balance` | `/balance` `/bal` `/baltop` | economy |
-| `voidkit.economy.pay` | `/pay` | economy |
-| `voidkit.economy.value` | `/worth` `/value <ID>` | economy |
-| `voidkit.economy.sell` | `/sell` | economy |
-| `voidkit.economy.shop` | `/shop` | economy |
-| `voidkit.clearlag.trash` | `/trash` 和 `/trash public`，个人箱仅本人可取 | utility |
-| `voidkit.chat.color` | 在聊天里使用 `&` 颜色码 | display |
-| `voidkit.chat.placeholder` | 在聊天里使用 `%变量%` | display |
-
-## 管理节点一览
-
-默认不公开。`voidkit.admin` 不会自动授予全部专用权限。启用权限模块且 `opBypass` 开启时，等级 ≥ 2 的 OP 可直接通过节点检查。
-
-### 总节点
-
-| 节点 | 说明 |
+| 要做的事 | 管理员命令 |
 |---|---|
-| `voidkit.admin` | `/vk`、`/perm` 管理操作及明确接受该节点的管理工具 |
+| 列出组、查看组详情 | `/perm group`、`/perm group pilot` |
+| 创建或删除组，删除前检查成员和继承关系 | `/perm create pilot`、`/perm delete pilot` |
+| 增加父组，用 `unparent` 移除 | `/perm group pilot parent default` |
+| 设置前缀，也接受 `setprefix`。用 `suffix` 设置后缀 | `/perm group pilot prefix &b[飞行员]` |
+| 调整权重，数值高的组优先 | `/perm group pilot weight 15` |
+| 增加节点，用 `del` 删除 | `/perm group pilot add voidkit.command.fly` |
+| 更换主组。`addgroup`、`delgroup` 只修改附加组 | `/perm user Alex group pilot` |
+| 拒绝使用传送点，用 `/perm user Alex del -voidkit.command.warp` 撤销 | `/perm user Alex add -voidkit.command.warp` |
+| 重读权限文件，检查回执和日志 | `/perm reload` |
 
-### essentials
+`perm/settings.json` 控制判定，`perm/groups.json` 保存组，`perm/users.json` 按玩家唯一标识（UUID）保存个人权限和组归属。文件位置和并发修改处理见[配置参考](./config.md)。
 
-| 节点 | 命令 |
+## 为什么给了权限还是用不了
+
+1. 默认 `opBypass` 开启，等级至少为 2 的 OP 直接通过。检查普通组时请用非 OP 账号。
+2. 先查玩家个人节点和有效临时权限，再按权重从高到低检查主组、附加组和父组。第一个匹配的组决定结果，同一个列表内取最后一个匹配项。
+3. 没有匹配时，已注册的公开节点放行，其余使用 `defaultValue`，默认拒绝。关闭权限功能后，内核仍允许公开节点，其他权限由 OP 兜底。
+4. `/perm check` 检查当前玩家的单个节点。命令还可能要求玩家身份、启用功能、特定父命令权限或目标在线。
+
+### 用通配符批量授权或明确拒绝
+
+通配符 `*` 表示一次匹配多个名称。例如 `voidkit.command.*` 匹配 `voidkit.command.fly`，也匹配 `voidkit.command.mute`。只想开放飞行时，直接授予完整的飞行节点。节点最前面的减号表示拒绝。
+
+| 开启通配时的效果 | 节点写法 |
 |---|---|
-| `voidkit.command.setwarp` | `/setwarp` `/delwarp` |
-| `voidkit.command.setspawn` | `/setspawn` |
-| `voidkit.command.teleport` | `/tphere` `/tpo` `/tpall` |
-| `voidkit.command.fly` | `/fly`（对自己；对他人另需 `voidkit.admin`） |
-| `voidkit.command.god` | `/god` |
-| `voidkit.command.heal` | `/heal` |
-| `voidkit.command.feed` | `/feed` |
-| `voidkit.command.speed` | `/speed` |
-| `voidkit.command.vanish` | `/vanish` `/v` |
-| `voidkit.command.enderchest` | `/enderchest <玩家>`（看别人还需 `voidkit.admin`） |
-| `voidkit.command.invsee` | `/invsee <玩家>` |
-| `voidkit.command.broadcast` | `/broadcast` |
-| `voidkit.command.mute` | `/mute` `/unmute` |
-| `voidkit.command.whois` | `/whois <玩家>`（**会打印 IP 记录**） |
-| `voidkit.command.<简写名>` | `/day` `/night` `/sun` `/rain` … |
-| `voidkit.command.gamerule` | `/gr` |
-| `voidkit.command.difficulty` | `/diff` |
-| `voidkit.command.gamemode` | `/gm` |
-| `voidkit.homes.limit.<N>` | 家的数量上限，如 `voidkit.homes.limit.10` |
+| 只授予审计查看节点 | `voidkit.inspector` |
+| 授予所有审计子节点，包括库存、回滚和清理，不包含父节点自身 | `voidkit.inspector.*` |
+| 拒绝本节点及下级节点 | `-voidkit.inspector` |
+| 匹配全部节点，包含敏感管理权限 | `*` |
 
-### 其它模块
+在 `perm/settings.json` 中把 `wildcardEnabled` 设为 `false` 后仅作精确匹配。请避免为只读岗位授予 `*`。`voidkit.admin` 允许使用 `/vk`、`/perm` 管理操作和下表明确列出的管理工具。直接检查专用节点的命令仍需单独授权。
 
-| 节点 | 命令 / 用途 | 模块 |
+## 查询普通玩家能用的功能
+
+| 用途 | 默认公开的权限节点 |
+|---|---|
+| 设置家、回家、列出和删除家（`/sethome`、`/home`、`/homes`、`/delhome`） | `voidkit.command.home` |
+| 查看和使用传送点（`/warps`、`/warp`） | `voidkit.command.warp` |
+| 返回出生点（`/spawn`） | `voidkit.command.spawn` |
+| 返回最近记录的位置（`/back`） | `voidkit.command.back` |
+| 发起、接受、拒绝或撤回玩家互传请求 | `voidkit.command.tpa` |
+| 查询在线名单、登录记录、在线时长和服务器性能（`/who`、`/seen`、`/playtime`、`/tps`） | `voidkit.command.info` |
+| 把手中物品戴到头上 | `voidkit.command.hat` |
+| 打开自己的末影箱 | `voidkit.command.enderchest` |
+| 打开工作台 | `voidkit.command.workbench` |
+| 打开称号界面（`/vtitle`），佩戴时另查称号的 `permission` | `voidkit.command.title` |
+| 自己打开菜单，物品绑定和菜单项可另设权限 | `voidkit.menu.use` |
+| 在聊天中使用颜色，节点可在聊天配置中修改 | `voidkit.chat.color` |
+| 在聊天中使用变量，节点可在聊天配置中修改 | `voidkit.chat.placeholder` |
+| 查询本人余额和财富排行 | `voidkit.economy.balance` |
+| 向其他玩家转账 | `voidkit.economy.pay` |
+| 查询物品价格 | `voidkit.economy.value` |
+| 出售物品 | `voidkit.economy.sell` |
+| 打开商店 | `voidkit.economy.shop` |
+| 领取回收物品（`/trash` 和 `/trash public`），个人箱仅本人可取 | `voidkit.clearlag.trash` |
+
+`/tablinks` 只限玩家，无专用节点。家的数量可单独授予 `voidkit.homes.limit.10` 等节点，受 `maxHomes` 限制。
+
+## 只开放指定的管理工具
+
+以下入口接受所列节点或 `voidkit.admin`。给自己开放工具时，优先使用单项节点。
+
+| 用途 | 权限节点 | 命令 |
 |---|---|---|
-| `voidkit.announce` | `/announce` | display |
-| `voidkit.menu` | `/menu list` `/menu reload` `/menu open <玩家> <菜单>`。也可用 `voidkit.admin` 管理，无需另授 `voidkit.menu.use` | display |
-| `voidkit.title.custom` | `/vtitle custom <文本>` 默认专用节点，还需 `voidkit.command.title` 并启用自定义称号 | title |
-| `voidkit.title.vip` / `.builder` / `.admin` | 示例：称号的**拥有条件** | title |
-| `voidkit.economy.balance.others` | `/balance <玩家>`（查**他人**余额） | economy |
-| `voidkit.economy.admin` | `/eco give\|take\|set` | economy |
-| `voidkit.clearlag` | `/clearlag` `/clearlag status` `/clearlag test` | utility |
-| `voidkit.clearlag.clear` | 清空公共箱，不适用于个人箱 | utility |
-| `voidkit.perf` | `/vperf` `/vperf chunks` | utility |
-| `voidkit.perf.notify` | 接收 TPS/MSPT 超阈值提醒 | utility |
+| 管理传送点、设置出生点 | `voidkit.command.setwarp`、`voidkit.command.setspawn` | `/setwarp`、`/delwarp` 和 `/setspawn` |
+| 传送玩家 | `voidkit.command.teleport` | `/tpo`、`/tphere`、`/tpall` |
+| 飞行和无敌 | `voidkit.command.fly`、`voidkit.command.god` | `/fly`、`/god` |
+| 治疗和补充饱食度 | `voidkit.command.heal`、`voidkit.command.feed` | `/heal`、`/feed` |
+| 调速和隐身 | `voidkit.command.speed`、`voidkit.command.vanish` | `/speed`、`/vanish`、`/v` |
+| 查看物品栏、查询玩家详情 | `voidkit.command.invsee`、`voidkit.command.whois` | `/invsee`、`/whois` |
+| 广播、禁言和解禁 | `voidkit.command.broadcast`、`voidkit.command.mute` | `/broadcast`、`/mute`、`/unmute` |
+| 管理菜单 | `voidkit.menu` | `/menu list`、`/menu reload`、`/menu open`。管理不要求 `voidkit.menu.use` |
 
-### 独立模块
+给别人执行飞行、无敌、治疗、喂食、调速还要通过管理员检查。打开他人末影箱需要自身使用权限和管理员权限。
 
-使用 `/inspect` 下的回滚和清理命令还需 `voidkit.inspector`。使用 `/guard key` 和 `/guard fence import` 还需 `voidkit.guard`。
+### 哪些功能要另外授权
 
-反作弊与审计的命令**全部是管理命令**（没有面向玩家的命令），且**刻意不并入
-`voidkit.admin`** —— 这类权限敏感，应该单独授予，而不是「给了管理总权限就顺带拿到
-封禁 / 密钥轮换 / 回滚世界」。
+| 用途 | 权限节点 |
+|---|---|
+| 切换白天、正午、夜晚、午夜 | `voidkit.command.day`、`voidkit.command.noon`、`voidkit.command.night`、`voidkit.command.midnight` |
+| 切换黎明、黄昏 | `voidkit.command.dawn`、`voidkit.command.dusk` |
+| 暂停、恢复昼夜更替 | `voidkit.command.freeze`、`voidkit.command.unfreeze` |
+| 切换晴天、降雨、雷暴 | `voidkit.command.sun`、`voidkit.command.rain`、`voidkit.command.thunder` |
+| 修改规则、难度和游戏模式。`/gr`、`/diff`、`/gm`。替他人改模式还需管理员权限 | `voidkit.command.gamerule`、`voidkit.command.difficulty`、`voidkit.command.gamemode` |
+| 发布和管理公告 | `voidkit.announce` |
+| 自定义称号的默认权限，还需 `voidkit.command.title` 和配置开关 | `voidkit.title.custom` |
+| 指定玩家查余额、使用 `/eco` | `voidkit.economy.balance.others`、`voidkit.economy.admin` |
+| 手动清扫与状态、清空公共箱 | `voidkit.clearlag`、`voidkit.clearlag.clear` |
+| 查看性能和热点、接收性能告警 | `voidkit.perf`、`voidkit.perf.notify` |
 
-| 节点 | 覆盖 | 模块 |
-|---|---|---|
-| `voidkit.guard` | `/guard status\|mode\|reload\|whitelist`、`/guard fence export`、`/gscan` `/greport` | [反作弊](../anticheat/) |
-| `voidkit.guard.ban` | `/gban` `/gunban` `/gbanlist` `/gcheck` | 反作弊 |
-| `voidkit.guard.screen` | `/gscreen <玩家> [原因]` `/greports <玩家> [页码]` | 反作弊 |
-| `voidkit.guard.key` | `/guard key rotate\|export`。仅 `rotate` 轮换密钥，可能导致旧客户端无法通过验证。`export` 导出公钥 | 反作弊 |
-| `voidkit.guard.fence` | `/guard fence import` | 反作弊 |
-| `voidkit.inspector` | `/inspect` `/inspect here\|lookup\|page\|chain\|status`（**只读**） | [审计](../audit/) |
-| `voidkit.inspector.rollback` | `/inspect preview` 预览，`/inspect rollback` 执行时修改世界 | 审计 |
-| `voidkit.inspector.purge` | `/inspect purge <天>`（会**删历史**） | 审计 |
+## 给审计和反作弊人员分配权限
 
-## 常见配置
+### 让审计人员只查记录和库存
 
-**只让 VIP 用 `/fly`：**
+下表适用于 Inspector 0.1.0-beta.3。进入审计命令需要 `voidkit.inspector`，库存、回滚和清理操作还会分别检查对应的子节点。
 
-```jsonc
-{ "groups": { "vip": { "permissions": ["voidkit.command.fly"] } } }
+只让 Alex 查历史并查看已验证容器的当前库存，可按以下方式授权。请先检查 Alex 所在组是否已有通配、回滚或清理权限。
+
+```text
+/perm user Alex add voidkit.inspector
+/perm user Alex add voidkit.inspector.contents
 ```
 
-**禁止默认组使用传送点：**
+| 用途 | 权限节点 |
+|---|---|
+| 进入 `/inspect`，检查方块、查询历史、翻页、查看因果链和状态 | `voidkit.inspector` |
+| 额外开放「当前库存」只读页，不允许取放物品 | `voidkit.inspector.contents` |
+| 额外开放预览和回滚，执行回滚会改动世界 | `voidkit.inspector.rollback` |
+| 额外开放历史清理，删除前先备份 | `voidkit.inspector.purge` |
 
-```jsonc
-{ "groups": { "default": { "permissions": ["-voidkit.command.warp"] } } }
-```
+让 Alex 运行 `/perm check voidkit.inspector.rollback` 和 `/perm check voidkit.inspector.purge`，只读岗位两项都应拒绝。再用 `/inspect on` 检查附近已验证的容器。看不到库存页时检查距离、授权和容器支持情况，不能据此判断容器为空。详见[审计指南](../audit/)。
 
-**全权限组示例**（`*` 会匹配敏感节点，请谨慎授予）
+### 分开授予反作弊管理权限
 
-```jsonc
-{ "groups": { "admin": { "permissions": ["*"] } } }
-```
+下表适用于 Guard 0.1.0-beta.2。
 
-更多权限语法（通配、权重、临时权限）见 [权限模块](../modules/perm.md)。
+| 用途 | 权限节点 |
+|---|---|
+| 管理反作弊。`/guard` 管理入口、状态、模式、重载、白名单、封禁清单导出及 `/gscan`、`/greport` | `voidkit.guard` |
+| 管理封禁。`/gban`、`/guardban`、`/gunban`、`/gbanlist`、`/gcheck` | `voidkit.guard.ban` |
+| 请求截图、查看报告。`/gscreen`、`/greports` | `voidkit.guard.screen` |
+| 导出和轮换密钥（`/guard key`），另需 `voidkit.guard` | `voidkit.guard.key` |
+| 导入封禁清单（`/guard fence import`），另需 `voidkit.guard` | `voidkit.guard.fence` |
+
+截图、扫描和密钥管理涉及敏感信息，请按岗位授权。操作说明见[反作弊指南](../anticheat/)。

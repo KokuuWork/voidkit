@@ -1,72 +1,26 @@
-# 版本与加载器
+# 版本与下载
 
-主力版本为 Forge 1.20.1 和 NeoForge 1.21.1。其余两个已发布的 Forge / NeoForge 组合继续获得兼容性修复。
+按服务端启动日志选择对应行。Forge 与 NeoForge 使用 [Voidkit 0.1.0-beta.8](https://github.com/KokuuWork/voidkit/releases/tag/0.1.0-beta.8) 预发布版。下载 ZIP 解压，按需取用五个服务端 JAR。独立组件需另行下载。
 
-| Minecraft | NeoForge | Forge | Fabric |
-|---|---|---|---|
-| 1.21.1 | 主力 `main` | 兼容维护 `mc/1.21.1-forge` | 最后维护版 `feat/fabric` |
-| 1.20.1 | 兼容维护 `mc/1.20.1` | 主力 `mc/1.20.1` | 暂无计划 |
+| 服务器 | Java | 主套件 | Inspector 与 Guard | 维护状态 |
+|---|---|---|---|---|
+| Forge 1.20.1 | 17 | [Forge 1.20.1 ZIP](https://github.com/KokuuWork/voidkit/releases/download/0.1.0-beta.8/voidkit-0.1.0-beta.8%2Bmc1.20.1-forge.zip) | 有对应版本 | 优先维护 |
+| NeoForge 1.21.1 | 21 | [NeoForge 1.21.1 ZIP](https://github.com/KokuuWork/voidkit/releases/download/0.1.0-beta.8/voidkit-0.1.0-beta.8%2Bmc1.21.1-neoforge.zip) | 有对应版本 | 优先维护 |
+| Forge 1.21.1 | 21 | [Forge 1.21.1 ZIP](https://github.com/KokuuWork/voidkit/releases/download/0.1.0-beta.8/voidkit-0.1.0-beta.8%2Bmc1.21.1-forge.zip) | 有对应版本 | 兼容维护 |
+| NeoForge 1.20.1 | 17 | [NeoForge 1.20.1 ZIP](https://github.com/KokuuWork/voidkit/releases/download/0.1.0-beta.8/voidkit-0.1.0-beta.8%2Bmc1.20.1-neoforge.zip) | 未提供 | 兼容维护 |
+| Fabric 1.21.1 | 21 | [Fabric 1.21.1 · beta.6](https://github.com/KokuuWork/voidkit/releases/download/0.1.0-beta.6/voidkit-0.1.0-beta.6%2Bmc1.21.1-fabric.zip) | 未提供 | 暂停维护 |
 
-Fabric 1.21.1 随 `0.1.0-beta.6` 完成最后一次修复同步后暂停开发。Hub 也完成最后一次前端与接口收尾后暂停开发。Inspector 和 Guard 独立发布，只提供 Forge 1.20.1、NeoForge 1.21.1 和 Forge 1.21.1。
+**从 beta.7 升级**　这一版可以[把提示前缀换成服名](./config.md#换掉消息前面的名字)，还修复了传送请求中玩家名和提示文字被划线的问题。[上一版 beta.7](https://github.com/KokuuWork/voidkit/releases/tag/0.1.0-beta.7)保留了四个平台的原始安装包。
 
-**1.20.1 为什么 Forge 与 NeoForge 共用一份 jar？**
+新服请看[中文预设](./starter.md)，升级请看[如何保留原配置](./install.md#升级已有服务器)。Fabric 与网页面板暂停维护，保留在 [0.1.0-beta.6 发布页](https://github.com/KokuuWork/voidkit/releases/tag/0.1.0-beta.6)。
 
-NeoForge 在 2023 年从 Forge 分裂，**1.20.1 时期的构建与 Forge 几乎完全相同**：
-沿用 Forge 的版本号（47.1.x）、相同的 API 包名（`net.minecraftforge.*`）、相同的
-`mods.toml` 格式与 `javafml` 加载器。更关键的一点是 —— NeoForge 1.20.1 自身
-**以 `forge` 这个 modId 注册**（`displayName` 才是 "NeoForge"，版本 47.1.106 等），
-所以声明依赖 `modId = "forge"`（区间 `[47,)`）的 Forge mod，在两个加载器上都能解析。
-1.20.2 起两者彻底分家（包名改 `net.neoforged.*`、清单改 `neoforge.mods.toml`），
-同一份 jar 不再通用。
+## 独立组件
 
-> 0.1.0-beta.6 已在 Forge 47.4.20、NeoForge 47.1.106、Forge 52.1.19 和 NeoForge 21.1.209 的隔离专用服上运行。双人抽测覆盖传送方向、权限、菜单、买卖和余额。不同整合包仍需用实际模组和存档副本确认。
+| 发布页 | 服务端 | 玩家客户端 |
+|---|---|---|
+| [Inspector 0.1.0-beta.3](https://github.com/KokuuWork/voidkit-inspector/releases/tag/0.1.0-beta.3) | Core 加 `voidkit_inspector` | 无需安装 Inspector |
+| [Guard 0.1.0-beta.2](https://github.com/KokuuWork/voidkit-guard-oss/releases/tag/0.1.0-beta.2) | Core 加 `voidkit_guard` | 启用校验时装匹配的 `voidkit_guard_client` |
 
-## 怎么选
+两项独立组件均按文件名中的 `+mc版本-加载器` 选择。模组容器兼容范围以[实测清单](../audit/containers.md)为准。已有管理平台可查阅 [Hub 部署说明](../panel/)，Hub 暂停维护。
 
-| 你的服务器 | 装哪个 |
-|---|---|
-| 1.21.1 NeoForge | `main` 分支的产物 |
-| 1.20.1（Forge 或 NeoForge） | `mc/1.20.1` 分支的产物 |
-| 1.21.1 Forge 52.x | `mc/1.21.1-forge` 分支的产物 |
-| 1.21.1 Fabric（需 Fabric API） | `feat/fabric` 最后维护版 |
-
-产物文件名里带版本线与加载器，**一眼能看出属于哪条线**：
-
-```
-voidkit_core-0.1.0-beta.6+mc1.21.1-neoforge.jar
-voidkit_core-0.1.0-beta.6+mc1.20.1-forge.jar
-```
-
-不想自己构建？[Releases](https://github.com/KokuuWork/voidkit/releases) 里每个版本线各有一个整版 zip。
-
-## 为什么能做到「代码只有一份」
-
-套件的分层把「跨平台」收口到了极小的范围：
-
-```
-插件业务代码（跨版本/跨加载器基本不改）
-   ↓ 只用 core.api
-core.api       契约层：Feature / VoidkitServices / VEvents / VItem / …
-   ↓
-core.platform  适配层：Platform 接口 + platforms/{neoforge,forge,fabric}
-   ↓
-net.minecraft.*（各平台同包同名）/ 加载器 API（要收口）
-```
-
-**关键认知**：`net.minecraft.*` 是 Mojang 原版类，各加载器**同包同名，不用抽象**；
-真正要收口的只有加载器 API（`net.neoforged.*` / `net.minecraftforge.*` / `net.fabricmc.*`）
-和版本差异（例如 1.20.1 的 NBT vs 1.21.1 的 DataComponent）。
-
-详见 [跨平台与跨版本移植](../dev/porting.md)。
-
-## 分支纪律
-
-- 每个版本线一个分支：`mc/<Minecraft 版本>`（1.20.1 那份 jar 两边通用，故加载器不进分支名；
-  1.21.1 的 Forge 与 NeoForge **是两套加载器、各需一份**，所以用 `mc/1.21.1-forge` 区分）
-- 各线的构建栈可以不同：1.21.1 Forge 线用 **ForgeGradle 7 + Gradle 9.3.1 + Kotlin 2.4.21**，
-  其余线是 ModDevGradle + Gradle 8.12.1 + Kotlin 2.1.0（详见 `PORTING-1.21.1-FORGE.md`）
-- **`main` 永远是最新主线**，不要合回低于它的版本线
-- 修 bug 时优先修 `main`，同步到仍在维护的 Forge 和 NeoForge 版本线
-- `core.api` 的改动必须**同时满足在维护的版本线**，否则说明抽象漏了
-
-> 各版本线的施工单与进度：仓库根的 `PORTING-1.20.1.md`、`MIGRATION.md`、`ROADMAP.md`。
+先阅读[安装与升级](./install.md)。本轮变化和验证范围见[发布说明](../release/mcmod-publish.md)。

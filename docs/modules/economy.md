@@ -1,85 +1,49 @@
-# economy（经济）
+# 余额、转账与物品交易
 
-> 📦 **已包含在 `voidkit_essentials` 里** —— 装
-> `mods/voidkit_essentials-0.1.0-beta.6+mc1.21.1-neoforge.jar` 即获得本模块，
-> **不需要**（也没有）单独的 `voidkit_economy` jar。本页保留，因为经济的 feature、
-> 权限节点与配置都没变；数据目录也仍是 `voidkit/economy/`（见下）。
+第一次试卖时，只在主手放少量已定价的普通材料。先用 `/balance` 看余额，再用 `/worth` 看这组材料值多少钱。确认价格后输入 `/sell hand`，再查一次余额，核对实际收入。
 
-货币系统：余额、转账、排行，外加物品**估值表**（`/worth` `/sell`）与一个
-**商店 GUI**（`/shop`）。
+安装内核 `voidkit_core` 和基础命令包 `voidkit_essentials` 后，用 `/vk features` 确认经济功能 `economy` 已开启。要在[记分板](./display.md)上显示余额，可在文字中插入 `%balance%`。
 
-> 扩展可通过 `EconomyProvider` 访问经济服务。没有可用的经济服务时，默认实现会拒绝扣款。
+## 查账和付款
 
-## 功能模块
+| 命令 | 权限 | 说明 |
+| --- | --- | --- |
+| `/balance`、`/bal` | `voidkit.economy.balance` | 查自己余额 |
+| `/baltop 1` | `voidkit.economy.balance` | 看排行榜，页码从 1 开始 |
+| `/balance Alex` | 另需 `voidkit.economy.balance.others` | 查在线玩家余额 |
+| `/pay Alex 12.50` | `voidkit.economy.pay` | 给在线玩家付款 |
+| `/value "minecraft:diamond"` | `voidkit.economy.value` | 按物品 ID 查单价，带命名空间时保留双引号 |
+| `/worth`、`/worth 16` | `voidkit.economy.value` | 估算主手物品整组或指定数量的价值 |
+| `/sell`、`/sell hand`、`/sell all` | `voidkit.economy.sell` | 出售主手物品或批量出售 |
+| `/shop` | `voidkit.economy.shop` | 打开商店，点击商品购买 |
 
-| Feature id | 说明 | 默认 |
-|---|---|---|
-| `economy` | 经济本体（余额 / 转账 / 排行 / 估值 / 商店） | 开 |
+以上个人操作默认公开，查他人余额要单独授权。管理员给在线玩家调账需要 `voidkit.economy.admin`。给 Alex 增加 100 用 `/eco give Alex 100`，扣除 10 用 `/eco take Alex 10`。**输入 `/eco set Alex 0` 会直接把余额改成零**，操作前先核对玩家和原余额。
 
-## 命令
+## 配置转账
 
-| 命令 | 说明 | 节点 | 默认 |
-|---|---|---|---|
-| `/balance`(`/bal`) [玩家] | 查余额（查他人另需 `.balance.others`） | `voidkit.economy.balance` | 🟢 |
-| `/baltop` | 财富排行 | `voidkit.economy.balance` | 🟢 |
-| `/pay <玩家> <金额>` | 转账 | `voidkit.economy.pay` | 🟢 |
-| `/worth [数量]` / `/value <ID>` | 主手物品估价 / 按 ID 查表，例如 `/value "minecraft:diamond"` | `voidkit.economy.value` | 🟢 |
-| `/sell`（`/sell hand` `/sell all`） | 出售主手物品 / 批量出售主背包中有价的物品，默认跳过快捷栏 | `voidkit.economy.sell` | 🟢 |
-| `/shop` | 打开商店 GUI | `voidkit.economy.shop` | 🟢 |
-| `/eco give\|take\|set <玩家> <金额>` | 管理端增减余额 | `voidkit.economy.admin` | 🔴 |
+编辑 `voidkit/economy/config.json` 后执行 `/vk reload`。账户保存在同目录的 `accounts.json`，改价格时不需要编辑账户文件。
 
-## 配置
+- 货币名称（`currencyName`）默认是“金币”，显示格式（`format`）默认是 `{amount} {currency}`。
+- 初始余额（`startingBalance`）默认 0，余额上限（`maxBalance`）默认 1000000000。
+- 默认允许转账（`payEnabled`），最低转账金额（`payMin`）默认 0.01，冷却时间（`payCooldownSeconds`）默认 0 秒。命令金额至少 0.01。
+- 手续费比例（`taxPercent`）默认 0，由付款人额外承担。设为 5 后转账 100，付款人需有 105，收款人收到 100。
 
-`voidkit/economy/config.json`：
+让两名玩家分别记下余额，再转账一次并核对两边变动。失败时先检查余额是否够付手续费、收款后是否超过上限，以及冷却时间。
 
-| 字段 | 默认 | 说明 |
-|---|---|---|
-| `currencyName` | `金币` | 货币名 |
-| `format` | `{amount} {currency}` | 金额显示格式 |
-| `startingBalance` | `0.0` | 新玩家初始余额 |
-| `maxBalance` | `1000000000.0` | 余额上限 |
-| `payEnabled` | `true` | 是否允许转账 |
-| `payMin` | `0.01` | 单次转账下限 |
-| `payCooldownSeconds` | `0` | 设为正数时限制连续转账。成功转账后按付款人 UUID 计时，重连仍有效，停服清除 |
-| `sellAllSkipHotbar` | `true` | `/sell all` 跳过快捷栏，设为 `false` 才包含前九格。单独出售主手不受影响 |
-| `taxPercent` | `0.0` | 转账手续费百分比 |
+## 给材料定价
 
-## 估值表
+给钻石和原木定价时，打开 `voidkit/economy/values.json`，把下面两条单价加入现有的 `values` 表，保留其他物品的价格。
 
-`voidkit/economy/values.json` —— 物品 id → 单价。`/worth`、`/sell`、`/shop` 都读它。
-
-```jsonc
+```json
 {
   "values": {
-    "minecraft:diamond": 100.0,
-    "minecraft:iron_ingot": 5.0,
-    "minecraft:cobblestone": 0.1,
-    "#minecraft:logs": 2.0,
-    "minecraft:oak_*": 1.5
-  }
+    "minecraft:diamond": 100,
+    "#minecraft:logs": 1.5
+  },
+  "fallback": "none"
 }
 ```
 
-- `/worth` 和 `/sell` 先查精确物品 ID，再匹配 `#` 开头的物品标签。然后匹配带命名空间、末尾为 `*` 的最长 ID 前缀，如 `minecraft:oak_*`。橡木原木同时命中示例标签和前缀时，按标签价 2.0 计算。
-- 未命中时，顶层 `fallback` 默认 `none`（不可卖），设为 `rarity` 可按稀有度估价。
-- `/shop` 只从有效且价格为正的具体物品 ID 生成商品，标签和稀有度规则不会自动铺货。
+估价时依次查找精确物品 ID、物品标签、最长通配前缀，最后才用默认价格。未定价物品默认没有回收价（`fallback` 为 `none`）。将它改为 `rarity` 后，普通、罕见、稀有、史诗物品分别估价 1、5、20、100。要验证标签价格，拿一根原木输入 `/worth`。
 
-**有估价也可能禁售。** `/sell hand` 拒绝、`/sell all` 跳过不符合条件的物品。只允许普通可堆叠材料和普通方块物品。装备、耐久物品、容器、带自定义名称或额外组件、提供物品存储、流体或能量能力的物品，以及无法安全检查的物品均不出售。
-
-## 账户数据
-
-`voidkit/economy/accounts.json` —— 按玩家 UUID 记录余额。
-
-## 权限节点
-
-| 节点 | 说明 | 默认 |
-|---|---|---|
-| `voidkit.economy.balance` | 查余额 / 排行 | 🟢 公开 |
-| `voidkit.economy.pay` | 转账 | 🟢 公开 |
-| `voidkit.economy.value` | 查看估价 | 🟢 公开 |
-| `voidkit.economy.sell` | 回收 | 🟢 公开 |
-| `voidkit.economy.shop` | 使用商店 | 🟢 公开 |
-| `voidkit.economy.balance.others` | 查**他人**余额 | 🔴 |
-| `voidkit.economy.admin` | 管理端增减余额 | 🔴 |
-
-> 玩家日常经济操作都是公开节点 —— 零配置下装完就能用，想限制某组再加 `-节点`。
+**能查到价格的物品也可能无法出售。** 回收时还会检查物品类型、堆叠数量、耐久、名称、附加数据，以及能否存放物品、流体或能量。批量出售前请先检查背包。默认开启跳过快捷栏的设置（`sellAllSkipHotbar`），使用 `/sell all` 仍会卖掉背包其他位置符合条件的材料。

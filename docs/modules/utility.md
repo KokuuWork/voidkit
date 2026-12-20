@@ -1,109 +1,56 @@
-# utility（清扫 / 性能）
+# 清扫、回收箱和性能排查
 
-```
-mods/voidkit_utility-0.1.0-beta.6+mc1.21.1-neoforge.jar
-```
+想知道清扫前玩家会看到什么，先输入 `/clearlag test`，这只会发送测试播报。**直接输入 `/clearlag` 会立即清扫。** 如果玩家刚丢了东西，先让他用 `/trash` 看看回收箱。
 
-服务器维护工具：**掉落物清扫 + 垃圾桶**，以及 **TPS / MSPT / 区块热点**性能监测。
+安装内核 `voidkit_core` 和清扫与性能包 `voidkit_utility` 后，可以分别开关掉落物清扫与回收箱（`clearlag`）和性能采样（`perf`）。
 
-## 功能模块
+## 玩家找回掉落物
 
-| Feature id | 说明 | 默认 |
-|---|---|---|
-| `clearlag` | 清扫 + 垃圾桶 | 开 |
-| `perf` | 性能监测 | 开 |
+清扫后输入 `/trash`，个人箱有物品时会优先打开个人箱，否则会看到公共箱。想直接打开公共箱，输入 `/trash public`。两条命令都需要默认公开的 `voidkit.clearlag.trash`。
 
----
+- 能识别出归属的掉落物进入对应玩家的个人箱，仅本人能取。无主物品进入公共箱，其他玩家也能领取。
+- 在界面中点击物品领取，或用批量领取按钮。背包装不下的部分留在箱中。找不到物品时先核对当前打开的箱子和原掉落位置。
+- 经验球、箭和其他被清除的投射物无法从回收箱取回。公共箱受容量与保留规则限制，重要物品请及时收好。
 
-## 清扫与垃圾桶
+## 服主先测试播报
 
-`/trash` 优先打开非空的个人回收箱，仅本人可领取。个人箱为空时打开公共箱。用 `/trash public` 可直接进入公共箱，先到先得。清扫按掉落物的 `Owner`、`Thrower` 顺序判断归属，两者都没有才进公共箱。读取归属出错时保留地面物品。
+| 命令 | 节点 | 影响 |
+| --- | --- | --- |
+| `/clearlag status` | `voidkit.clearlag` | 查看清扫配置和运行状态 |
+| `/clearlag test` | `voidkit.clearlag` | 发送测试播报，不清除实体 |
+| `/clearlag` | `voidkit.clearlag` | **立即清扫**，执行前通知玩家 |
+| `/vperf` | `voidkit.perf` | 查看性能报告 |
+| `/vperf chunks` | `voidkit.perf` | 查看区块排行 |
 
-**下一轮清扫开始时会清空两类回收箱，包括手动清扫。** 正常停服时将剩余物品写入世界目录的 `voidkit-trash.dat`，下次启动恢复。异常退出可能丢失本轮内容。
+清空公共箱会丢弃箱里所有物品。使用清空按钮还需要 `voidkit.clearlag.clear`，只给负责清理公共箱的人授权。查看性能时建议直接输入 `/vperf`，只有命令名未被占用时才能用简写 `/perf`。
 
-默认开启 `trashEnabled`，关闭后保留有归属的掉落物，符合清扫条件的无主物品直接删除。启用 `trashLinkInChat` 且本轮有物品入桶时，聊天播报可附打开入口。
+## 调整清扫范围
 
-### 哪些物品可以领取
+编辑 `voidkit/utility/clearlag.json`，执行 `/vk reload` 后用 `/clearlag status` 核对。先用低价值普通物品验证一次完整周期。
 
-| 类别 | 处理 |
-|---|---|
-| `protectedItems` 列出的物品 | 跳过清扫，贵重物品建议先加入此表 |
-| 有自定义名称的物品 | `keepNamedItems` 开启时跳过 |
-| 其他符合条件的掉落物 | 启用垃圾桶时按物品键聚合数量，只有保留下来的部分可领取 |
-| 经验球、符合条件的箭和其他投掷物 | 按各自开关移除，不进桶 |
+| 字段 | 默认行为 |
+| --- | --- |
+| `enabled`、`intervalSeconds` | 开启定时清扫，每 300 秒一次 |
+| `warnSeconds`、`countdownSeconds` | 提前 30 秒预告，逐秒倒数默认关闭 |
+| `announceChannel`、`trashLinkInChat` | 默认聊天播报，附回收箱入口 |
+| `removeItems`、`removeXpOrbs`、`removeArrows` | 默认清理掉落物、经验球和箭 |
+| `removeProjectiles` | 默认关闭其他投射物清理 |
+| `keepNamedItems`、`protectedItems` | 默认保留命名物品，可添加需要保护的物品 ID |
+| `maxPerSweep` | 每轮最多处理 20000 个实体 |
+| `trashEnabled`、`maxTypes` | 默认开启回收箱，种类上限配置为 45 |
+| `trashItems`、`junkKeepLimit` | 公共箱按低价值物品规则限量保留，默认每类 512 个 |
 
-个人箱达到 `maxTypes` 后，无法收纳的新种类留在地面。公共箱中，`trashItems` 中的物品优先淘汰，每类默认最多保留 512 件。物品种类超过 `maxTypes` 后按价值评分淘汰低分项。聚合和限量能减少占用，单轮处理上限 `maxPerSweep` 也有助于控制负载，实际耗时仍取决于实体数量和物品数据。
+个人箱达到种类限制且无法接收新种类时，相关掉落物会留在地上。关闭回收箱后有归属的物品受保护，无主物品仍可能被清扫。若只想暂停定时清扫，调整 `enabled`。
 
-### 配置 `voidkit/utility/clearlag.json`
+## 查找卡顿原因
 
-| 字段 | 默认 | 说明 |
-|---|---|---|
-| `intervalSeconds` | `300` | 清扫间隔 |
-| `warnSeconds` | `30` | 清扫前提前播报 |
-| `announceChannel` | `chat` | 播报通道 |
-| `removeItems` / `removeXpOrbs` / `removeArrows` / `removeProjectiles` | `true`/`true`/`true`/`false` | 各类实体处理开关 |
-| `keepNamedItems` | `true` | 有自定义名称的物品不清理 |
-| `trashEnabled` | `true` | 是否启用垃圾桶 |
-| `maxTypes` | `45` | 垃圾桶最多保留的种类 |
-| `junkKeepLimit` | `512` | 公共箱垃圾物品每类保留上限 |
-| `protectedItems` | — | **永不动**的贵重物白名单 |
-| `trashItems` | — | 优先淘汰的垃圾物 |
-| `maxPerSweep` | `20000` | 单轮处理实体数上限 |
+玩家反映卡顿时，先用 `/vperf` 查看服务器每秒运行多少个游戏刻（TPS）、处理一刻平均花多少毫秒（MSPT）。再用 `/vperf chunks` 找出实体集中的区块。连续观察几次，看看实体是短暂聚集还是持续增加。按报告中的维度和区块位置，检查刷怪设施、运输和收集装置。
 
-### 命令
+在 `voidkit/utility/perf.json` 中调整性能监测。默认每 60 秒采样一次。
 
-| 命令 | 说明 | 节点 | 默认 |
-|---|---|---|---|
-| `/trash` | 优先打开个人箱，空时打开公共箱 | `voidkit.clearlag.trash` | 🟢 |
-| `/trash public` | 直接打开公共箱 | `voidkit.clearlag.trash` | 🟢 |
-| `/clearlag` | 手动触发一次清扫 | `voidkit.clearlag` | 🔴 |
-| `/clearlag status` | 查看状态 | `voidkit.clearlag` | 🔴 |
-| `/clearlag test` | 发一条测试播报（确认通道配置） | `voidkit.clearlag` | 🔴 |
+- 预警阈值默认为每秒 15 刻（`warnTps`）和每刻 45 毫秒（`warnMspt`），两次提醒至少间隔 300 秒（`warnCooldownSeconds`）。
+- 默认关闭提醒（`warnChannel` 为 `off`）。要在聊天里通知管理员，将其改为 `chat`，保持 `warnToAdminsOnly` 开启，并给接收者授予 `voidkit.perf.notify`。
 
-> `voidkit.clearlag.trash` 默认公开。限制领取权限时请单独配置该节点。
+- 默认开启区块排行（`chunkTopEnabled`），显示前 10 个区块（`chunkTopSize`）。单区块实体数预警阈值（`entityWarnPerChunk`）默认 300。
 
----
-
-## 性能监测
-
-请使用 `/vperf`。兼容名 `/perf` 仅在未被占用时注册。
-
-`/vperf` 与 `GET /api/perf`：
-
-- **TPS / MSPT** —— MSPT 直接读原版自己维护的滑动平均，TPS 由它反推
-  （数 tick 得到的「过去一分钟平均」对突发卡顿反应太慢）。
-- **实体分布** —— 总数 + 掉落物 / 经验球 / 投掷物 / 生物分类计数。
-- **区块热点排名** —— 找产线、刷怪塔造成的热点区块（含区块坐标与世界坐标）。
-- **超阈值提醒** —— 默认只写控制台（`warnChannel` 默认 `off`），免得刷屏。
-
-### 温和干预（默认关闭）
-
-开启后，区块实体数达到阈值时可能直接删除掉落物，**不会送入垃圾桶**。
-
-1. 只处理已加载区块中无归属且已过拾取延迟的掉落物，跳过 `protectedItems` 和启用 `keepNamedItems` 时的命名物品。
-2. 单次处理量受 `interveneMaxPerRun` 限制。
-3. 冷却按维度和区块记录在内存中。仅清理已到期的冷却记录。
-
-### 配置 `voidkit/utility/perf.json`
-
-| 字段 | 默认 | 说明 |
-|---|---|---|
-| `sampleSeconds` | `60` | 采样间隔 |
-| `warnTps` | `15.0` | TPS 低于此值提醒 |
-| `warnMspt` | `45.0` | MSPT 高于此值提醒 |
-| `warnCooldownSeconds` | `300` | 两次提醒最短间隔（防刷屏） |
-| `warnChannel` | `off` | `chat` / `actionbar` / `both` / `off` |
-| `warnToAdminsOnly` | `true` | 提醒只发给有 `voidkit.perf.notify` 的玩家 |
-| `chunkTopEnabled` / `chunkTopSize` | `true` / `10` | 区块热点排名 |
-| `entityWarnPerChunk` | `300` | 单区块实体数超过此值列为热点 |
-| `interveneEnabled` | `false` | 温和干预总开关 |
-| `interveneThreshold` | `800` | 触发干预的单区块实体数 |
-| `interveneCooldownSeconds` | `600` | 同区块干预冷却秒数 |
-| `interveneMaxPerRun` | `5000` | 单次干预最多处理的掉落物数 |
-
-### 命令与权限
-
-| 命令 / 用途 | 节点 | 默认 |
-|---|---|---|
-| `/vperf` / `/vperf chunks` | `voidkit.perf` | 🔴 |
-| 接收 TPS / MSPT 超阈值提醒 | `voidkit.perf.notify` | 🔴 |
+**自动干预可能直接移除掉落物。** 这项功能（`interveneEnabled`）默认关闭，开启前请先核对保护清单。默认干预阈值（`interveneThreshold`）为 800，冷却时间（`interveneCooldownSeconds`）为 600 秒，每次最多处理 5000 个（`interveneMaxPerRun`）。

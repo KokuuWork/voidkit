@@ -1,35 +1,32 @@
-# Voidkit Guard · 反作弊
+# 反作弊与进服检查
 
-面向 Forge 1.20.1、NeoForge 1.21.1 和 Forge 1.21.1 的客户端校验与服内管理组件。检测结果用于人工核查，客户端报告可能不完整，不能仅凭一项提示认定作弊。
+[下载 Guard 0.1.0-beta.2](https://github.com/KokuuWork/voidkit-guard-oss/releases/tag/0.1.0-beta.2) · [授权参考](../guide/permissions.md) · [反馈问题](https://github.com/KokuuWork/voidkit-guard-oss/issues)
 
-[下载 0.1.0-beta.2](https://github.com/KokuuWork/voidkit-guard-oss/releases/tag/0.1.0-beta.2) · [主项目](https://github.com/KokuuWork/voidkit) · [报告问题](https://github.com/KokuuWork/voidkit-guard-oss/issues)
+Guard 支持 Forge 1.20.1、NeoForge 1.21.1 和 Forge 1.21.1。客户端报告可能缺失或受环境影响。管理员应结合日志和玩家说明复核，保留申诉渠道。
 
-## 安装前先告知玩家
+## 安装并验证一次进服
 
-公开说明服务器启用哪些检查、检查范围、谁可查阅、存放位置、保存期限和申诉渠道。取得授权后再启用涉及个人信息的操作。限制管理权限，定期清理留存资料，禁止公开上传机器标识、玩家截图和原始报告。
+1. 在开服说明中列出启用的检查、采集范围、查阅人员和留存期限。涉及设备标识、扫描或截图时，提前说明并取得授权。
+2. 服务端安装对应的 `voidkit_core` 和 `voidkit_guard`。启用校验时，玩家客户端安装同一平台的 `voidkit_guard_client`。使用内置权限时配套主套件 0.1.0-beta.8。
+3. 通过 `/guard status` 查运行状态。配置在 `voidkit/guard/config.json`，用 `/guard reload` 重读配置。先用管理员维护的整合包测试进服和重连。
+4. 查看 `/guard whitelist pending` 和 `/guard whitelist list`。自动学习产生待审项。对照可信文件核实后，才用 `/guard whitelist approve <modId>` 批准。
 
-| 安装位置 | 必需文件 |
-|---|---|
-| 服务端 `mods/` | 同版本、同加载器的 `voidkit_core` 与 `voidkit_guard` |
-| 玩家客户端 `mods/` | 对应的 `voidkit_guard_client` |
+Forge 1.20.1 的 Guard 0.1.0-beta.2 已验证设置 `enabled` 为 `false` 并重载后，新连接可省略 Guard 客户端。整合包中其他模组的要求仍有效。
 
-请按 Minecraft 版本和加载器选择客户端与服务端包。Forge 1.20.1 使用 Guard 0.1.0-beta.2 时，服务端将 `voidkit/guard/config.json` 里的 `enabled` 改为 `false` 并执行 `/guard reload` 后，新连接可以不装 Guard 客户端。启用校验后需要匹配的客户端。其他模组的要求仍然有效。
+## 处理一次异常
 
-使用主套件内置权限时，请升级到 0.1.0-beta.6 并检查管理员组的通配授权。查询截图记录使用 `/greports <玩家> [页码]`，需要 `voidkit.guard.screen`。封禁可能生成多条身份记录，`/gunban <编号>` 每次解除一条，请用 `/gbanlist` 核实剩余记录。
+| 目的 | 命令 | 检查重点 |
+|---|---|---|
+| 查看已有报告 | `/greport Alex` | 版本、会话和异常时间 |
+| 发起深度检查 | `/gscan Alex` | 在线状态、采集范围及回执 |
+| 手动请求游戏画面 | `/gscreen Alex 核查异常画面` | 已验证会话、截图开关、管理员权限与冷却 |
+| 查看截图记录 | `/greports Alex 1` | 结果与操作时间，限制可见范围 |
+| 核实封禁状态 | `/gbanlist`、`/gcheck Alex` | 一次封禁可能对应多个身份记录，`/gunban <编号>` 每次解除一条 |
 
-## 从旧版升级
+`deepScanGameOnly` 默认启用，深度检查关注游戏目录与指定子目录的直接条目元数据。另行核对 `collectMachine`、`noticeEnabled`、`screenshotEnabled`。手动截图取自游戏渲染目标，可能包含聊天、菜单和叠加内容。不要公开原始报告、截图和设备标识。
 
-停服并备份原模组、世界、整个 `voidkit/`、密钥及数据库附属文件。先在副本上替换两个 Guard 包，保留原路径，核对历史封禁、白名单、密钥和测试身份，检查正常进服、退出和重启。不要用新生成的空库覆盖旧库。新环境生成并保存随机盐。旧环境沿用原有值，包含历史空盐，避免已有标识无法匹配。
+跨服交换封禁清单由管理员手动执行 `/guard fence export` 与 `/guard fence import`，导入前核实来源并备份。超时或断连时先核对两端日志、网络和整合包版本。
 
-## 管理员操作
+## 保留现有身份记录
 
-- 用 `/guard status` 核对状态，`/guard reload` 重读支持重载的配置。配置在 `voidkit/guard/config.json`。默认完整性模式为 `smart`。上线前先用管理员维护的干净整合包检查模式与版本。
-- 哈希白名单用 `/guard whitelist list` 和 `/guard whitelist pending` 查看。自动学习只建立待审记录。对照可信整合包核实后，用 `/guard whitelist approve <modId>` 批准。不要把未知客户端当成信任来源。批准、移除和重载会留下审计记录。
-- 连接异常、超时和完整性不匹配可能导致拒绝或断开，请核对版本和日志后再决定处罚。多服联防使用 `/guard fence export` 与 `/guard fence import` 手工交换，仅接受可信管理员提供的数据。没有后台自动传播封禁的承诺。
-
-## 检查范围与限制
-
-- 登录与复检、设备标识、深度扫描和截图是不同的功能。检查 `collectMachine`、`noticeEnabled`、`screenshotEnabled` 等设置。仅关闭某一项不能关闭全部收集。
-- `deepScanGameOnly` 默认开启。管理员手动深度检查默认仅请求游戏目录及指定子目录的直接条目元数据。旧服务端或不同配置可能请求系统信息。请先确认客户端与服务端版本及告知内容。
-- 截图只保留已验证会话的管理员手动操作。失败连拍、随机截图和复检自动截图停用。新版从游戏渲染目标取图，聊天、游戏菜单和游戏内叠加内容仍可能出现。旧客户端可能截到覆盖窗口。
-- 服务端记录操作结果。请求失败时先检查会话状态、客户端版本、权限和冷却。排障时提供脱敏后的时间、版本和日志片段。维护交流群 498700382。
+停服备份世界、模组、`voidkit/`、密钥和数据库附属文件。在隔离副本替换服务端和客户端文件，检查白名单、封禁、登录和重启。保留现有盐值与数据路径，避免改变身份匹配结果。
