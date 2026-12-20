@@ -43,8 +43,7 @@ class PermissionMatcherTest {
     }
 
     @Test
-    fun `bare prefix matches descendant node`() {
-        // 裸前缀写法：voidkit.home 命中 voidkit.home.set
+    fun `legacy external prefix matches descendant node`() {
         assertTrue(matchesPermissionNode("a.b", "a.b.c", wildcard))
     }
 
@@ -66,5 +65,27 @@ class PermissionMatcherTest {
         assertFalse(matchesPermissionNode("a.b.*", "a.b.c", false))
         assertFalse(matchesPermissionNode("*", "a.b.c", false))
         assertFalse(matchesPermissionNode("a.b", "a.b.c", false))
+    }
+
+    @Test
+    fun `view and management grants do not implicitly grant child permissions`() {
+        for (child in listOf("voidkit.inspector.rollback", "voidkit.inspector.purge",
+            "voidkit.guard.ban", "voidkit.guard.key", "voidkit.guard.screen", "voidkit.guard.fence",
+            "voidkit.economy.balance.others", "voidkit.clearlag.clear", "voidkit.menu.use")) {
+            val parent = child.substringBeforeLast('.')
+            assertFalse(matchesPermissionNode("voidkit", child, true))
+            assertFalse(matchesPermissionNode(parent, child, true))
+            assertTrue(matchesPermissionNode(parent, parent, true))
+            assertTrue(matchesPermissionNode(child, child, true))
+            assertTrue(matchesPermissionNode("$parent.*", child, true))
+            assertFalse(matchesPermissionNode("$parent.*", child, false))
+        }
+    }
+
+    @Test
+    fun `legacy subtree denials keep their scope when wildcards are enabled`() {
+        assertTrue(matchesPermissionNode("-voidkit.inspector", "voidkit.inspector.rollback", true))
+        assertFalse(matchesPermissionNode("-voidkit.inspector", "voidkit.inspector.rollback", false))
+        assertFalse(matchesPermissionNode("-voidkit.inspector", "voidkit.inspector2.rollback", true))
     }
 }

@@ -6,13 +6,13 @@
 
 | 服务端 | 发布附件 |
 |---|---|
-| Forge 1.20.1 | `voidkit-0.1.0-beta.5+mc1.20.1-forge.zip` |
-| NeoForge 1.21.1 | `voidkit-0.1.0-beta.5+mc1.21.1-neoforge.zip` |
-| Forge 1.21.1 | `voidkit-0.1.0-beta.5+mc1.21.1-forge.zip` |
-| NeoForge 1.20.1 | `voidkit-0.1.0-beta.5+mc1.20.1-neoforge.zip` |
-| Fabric 1.21.1 | `voidkit-0.1.0-beta.5+mc1.21.1-fabric.zip` |
+| Forge 1.20.1 | `voidkit-0.1.0-beta.6+mc1.20.1-forge.zip` |
+| NeoForge 1.21.1 | `voidkit-0.1.0-beta.6+mc1.21.1-neoforge.zip` |
+| Forge 1.21.1 | `voidkit-0.1.0-beta.6+mc1.21.1-forge.zip` |
+| NeoForge 1.20.1 | `voidkit-0.1.0-beta.6+mc1.20.1-neoforge.zip` |
+| Fabric 1.21.1 | `voidkit-0.1.0-beta.6+mc1.21.1-fabric.zip` |
 
-Fabric 1.21.1 已完成最后维护并随 beta5 发布。Hub 已完成最后一次接口与前端收尾，随后暂停开发。
+Fabric 1.21.1 已完成最后维护并随 beta.6 发布。Hub 已完成最后一次接口与前端收尾，随后暂停开发。
 
 ## 模块与 modId
 
@@ -66,6 +66,8 @@ Voidkit 由 **1 个内核 + 4 个插件 jar（共 5 个 jar）**组成，每个�
 
 ## 升级与数据目录
 
+**权限升级提醒**　0.1.0-beta.6 修复了普通授权可能连带开放子节点的问题。使用内置权限的服务器请更新 `voidkit_essentials` 和同版主套件。升级后用非 OP 账号核对 `/perm check voidkit.inspector.rollback` 和 `/perm check voidkit.inspector.purge`。只负责查询的账号应显示无权限。检查组继承、临时权限和显式通配，避免给查询人员授权 `*` 或整个模块。
+
 - 先停服备份世界、模组、整个 `voidkit/`、密钥和自定义数据目录。用隔离副本验证余额、权限、传送、审计和正常停服，再升级正式服。
 - 对于旧集中配置，只迁移可识别且缺少目标分文件的字段，保留未知项。请对照备份核实实际效果。
 - 同名模块只保留一份。不要用空数据库覆盖旧库。退版时恢复同一备份集。
@@ -85,17 +87,7 @@ voidkit_perm (version 1.0.0 -> MISSING)
 voidkit_title (version 1.0.0 -> MISSING)
 ```
 
-**这是预期内、一次性的提示，不是错误，请放心：**
-
-- **不影响启动** —— 服务端照常起服，功能一切正常；
-- **不丢数据** —— 这些模块的数据都在服务端根目录的 `voidkit/` 下（`voidkit/perm/`、
-  `voidkit/economy/`、`voidkit/title/` 等），**不在存档里**；
-- **原因**：NeoForge 会把「进过这个存档的 mod 清单」写进存档（`level.dat`），下次进同一个
-  存档时比对，发现少了 `voidkit_perm` / `voidkit_economy` / `voidkit_title` 这三个 modId
-  （合并后它们的源码已并入 `voidkit_essentials` / `voidkit_display`，不再是独立 mod）
-  就报一条 WARN；
-- **怎么消失**：用新存档，或者任意进过一次档后，存档里的清单会被更新为合并后的 5 个 mod，
-  之后**不再出现**。什么都不用改。
+仅这三个旧 modId 出现上述提示时，先确认 `voidkit_essentials` 和 `voidkit_display` 已加载，再核对权限、余额、称号和历史记录。合并后这三个模块使用原有的独立数据目录。如有其他缺失项或数据异常，停止升级并核对备份。
 
 > 更技术性的说明（`ModMismatchEvent` 的成因）见仓库根 `MIGRATION.md`。
 

@@ -7,7 +7,7 @@
 | 1.21.1 | 主力 `main` | 兼容维护 `mc/1.21.1-forge` | 最后维护版 `feat/fabric` |
 | 1.20.1 | 兼容维护 `mc/1.20.1` | 主力 `mc/1.20.1` | 暂无计划 |
 
-Fabric 1.21.1 随 `0.1.0-beta.5` 完成最后一次修复同步后暂停开发。Hub 也完成最后一次前端与接口收尾后暂停开发。Inspector 和 Guard 独立发布，只提供 Forge 1.20.1、NeoForge 1.21.1 和 Forge 1.21.1。
+Fabric 1.21.1 随 `0.1.0-beta.6` 完成最后一次修复同步后暂停开发。Hub 也完成最后一次前端与接口收尾后暂停开发。Inspector 和 Guard 独立发布，只提供 Forge 1.20.1、NeoForge 1.21.1 和 Forge 1.21.1。
 
 **1.20.1 为什么 Forge 与 NeoForge 共用一份 jar？**
 
@@ -19,9 +19,7 @@ NeoForge 在 2023 年从 Forge 分裂，**1.20.1 时期的构建与 Forge 几乎
 1.20.2 起两者彻底分家（包名改 `net.neoforged.*`、清单改 `neoforge.mods.toml`），
 同一份 jar 不再通用。
 
-> ✅ **已实测**：同一份 `mc/1.20.1` 发布包分别在 **Forge 47.4.20** 与
-> **NeoForge 1.20.1（47.1.106）** 真机服务端上加载成功、23 个模块全部注册、
-> 管理 API 全部返回 200（含历史上最易因映射差异出错的接口）。
+> 0.1.0-beta.6 已在 Forge 47.4.20、NeoForge 47.1.106、Forge 52.1.19 和 NeoForge 21.1.209 的隔离专用服上运行。双人抽测覆盖传送方向、权限、菜单、买卖和余额。不同整合包仍需用实际模组和存档副本确认。
 
 ## 怎么选
 
@@ -35,8 +33,8 @@ NeoForge 在 2023 年从 Forge 分裂，**1.20.1 时期的构建与 Forge 几乎
 产物文件名里带版本线与加载器，**一眼能看出属于哪条线**：
 
 ```
-voidkit_core-0.1.0-beta.5+mc1.21.1-neoforge.jar
-voidkit_core-0.1.0-beta.5+mc1.20.1-forge.jar
+voidkit_core-0.1.0-beta.6+mc1.21.1-neoforge.jar
+voidkit_core-0.1.0-beta.6+mc1.20.1-forge.jar
 ```
 
 不想自己构建？[Releases](https://github.com/KokuuWork/voidkit/releases) 里每个版本线各有一个整版 zip。
