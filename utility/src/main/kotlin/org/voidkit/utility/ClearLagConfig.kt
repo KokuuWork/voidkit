@@ -160,6 +160,8 @@ class ClearLagConfig {
         if (maxPerSweep <= 0) maxPerSweep = 20000
         if (protectedItems == null) protectedItems = mutableListOf()
         if (trashItems == null) trashItems = mutableListOf()
+        protectedItems = normalizedIdSet(protectedItems).toMutableList()
+        trashItems = normalizedIdSet(trashItems).toMutableList()
     }
 
     /** 配置里的物品 id 统一小写 + 去空白，避免 "Minecraft:Diamond " 这种写法漏判。 */

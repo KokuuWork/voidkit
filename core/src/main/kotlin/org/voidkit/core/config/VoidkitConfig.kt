@@ -95,7 +95,7 @@ class VoidkitConfig {
     /** 玩家档案自动落盘间隔（秒）。 */
     var autoSaveSeconds: Int = 300
 
-    fun featureEnabled(id: String, fallback: Boolean): Boolean = features[id] ?: fallback
+    fun featureEnabled(id: String, fallback: Boolean): Boolean = id == "core" || (features[id] ?: fallback)
 
     /**
      * 把维度 ID 解析成显示名（`%world%` 用的就是它）。
@@ -122,6 +122,7 @@ class VoidkitConfig {
      */
     fun normalize() {
         if (features == null) features = linkedMapOf()
+        features.remove("core")
         if (language == null || language.isBlank()) language = VoidkitLang.ZH_CN
         // 只用 null 判定：**空 map 是用户的有意选择**（全部显示路径原文），不能覆盖
         if (worldNames == null) worldNames = LinkedHashMap(DEFAULT_WORLD_NAMES)

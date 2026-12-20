@@ -87,8 +87,10 @@ func (h *Hub) auth(next http.Handler) http.Handler {
 			next.ServeHTTP(w, r)
 			return
 		}
-		// 带上 WWW-Authenticate，浏览器会弹原生登录框（用 Basic 时体验更顺）
-		w.Header().Set("WWW-Authenticate", `Basic realm="VoidkitHub", charset="UTF-8"`)
+		// 表单已经提交了凭据，失败时交给面板处理，避免触发浏览器的原生登录对话框。
+		if r.Header.Get("Authorization") == "" {
+			w.Header().Set("WWW-Authenticate", `Basic realm="VoidkitHub", charset="UTF-8"`)
+		}
 		writeError(w, http.StatusUnauthorized, "unauthorized", "用户名或密码不正确（也可用 Hub 令牌访问）")
 	})
 }
@@ -169,7 +171,7 @@ func (h *Hub) handleHealth(w http.ResponseWriter, r *http.Request) {
 	servers := h.store.Servers()
 	online := 0
 	for _, srv := range servers {
-		if st := h.store.State(srv.ID); st != nil && st.Online {
+		if st := h.store.State(srv.ID); srv.Enabled && st != nil && st.Online {
 			online++
 		}
 	}
@@ -209,6 +211,10 @@ func (h *Hub) handleAPI(w http.ResponseWriter, r *http.Request) {
 			methodNotAllowed(w)
 		}
 	case len(parts) == 3 && parts[0] == "servers" && parts[2] == "delete":
+		if r.Method != http.MethodPost {
+			methodNotAllowed(w)
+			return
+		}
 		h.deleteServer(w, parts[1])
 	case len(parts) == 3 && parts[0] == "servers" && parts[2] == "probe":
 		h.probeServer(w, r, parts[1])
@@ -266,6 +272,10 @@ type serverPayload struct {
 
 func (h *Hub) saveServer(w http.ResponseWriter, r *http.Request, id string) {
 	body, err := readBody(r)
+	if errors.Is(err, errTooLarge) {
+		writeError(w, http.StatusRequestEntityTooLarge, "too_large", err.Error())
+		return
+	}
 	if err != nil {
 		writeError(w, http.StatusBadRequest, "bad_request", err.Error())
 		return
@@ -304,7 +314,10 @@ func (h *Hub) saveServer(w http.ResponseWriter, r *http.Request, id string) {
 	// 保存完立刻探一次，面板上马上就能看到"通/不通"，不用等下一轮轮询
 	ctx, cancel := context.WithTimeout(r.Context(), h.agent.timeout+2*time.Second)
 	defer cancel()
-	state, _ := h.poller.PollOne(ctx, saved.ID)
+	var state *AgentState
+	if saved.Enabled {
+		state, _ = h.poller.PollOne(ctx, saved.ID)
+	}
 
 	writeJSON(w, http.StatusOK, map[string]any{
 		"ok":     true,
@@ -377,6 +390,7 @@ func (h *Hub) fleet(w http.ResponseWriter) {
 
 		st := h.store.State(srv.ID)
 		if st == nil {
+			offlineServers++
 			item.Error = "尚未探测"
 			items = append(items, item)
 			continue
@@ -945,19 +959,25 @@ func (h *Hub) handleProxy(w http.ResponseWriter, r *http.Request) {
 	defer cancel()
 
 	// 不转发浏览器带来的任何鉴权头：agent.call 只会带上这台服自己的令牌
-	resp, err := h.agent.call(ctx, srv, r.Method, tail+querySuffix(r.URL.RawQuery), r.Header.Get("Content-Type"), r.Body)
+	resp, err := h.agent.call(ctx, srv, r.Method, (&url.URL{Path: tail}).EscapedPath()+querySuffix(r.URL.RawQuery), r.Header.Get("Content-Type"), r.Body)
 	if err != nil {
 		writeError(w, http.StatusBadGateway, "upstream_unreachable", friendlyError(err))
 		return
 	}
 	defer resp.Body.Close()
 
+	data, err := io.ReadAll(io.LimitReader(resp.Body, maxRespSize+1))
+	if err != nil || len(data) > maxRespSize {
+		writeError(w, http.StatusBadGateway, "upstream_response", "上游响应不完整或超过 8 MiB")
+		return
+	}
 	if ct := resp.Header.Get("Content-Type"); ct != "" {
 		w.Header().Set("Content-Type", ct)
 	}
+	w.Header().Set("X-Voidkit-Upstream", "1")
 	w.WriteHeader(resp.StatusCode)
 	if r.Method != http.MethodHead {
-		_, _ = io.Copy(w, io.LimitReader(resp.Body, maxRespSize))
+		_, _ = w.Write(data)
 	}
 }
 
@@ -974,14 +994,19 @@ func methodNotAllowed(w http.ResponseWriter) {
 	writeError(w, http.StatusMethodNotAllowed, "method_not_allowed", "该接口不支持这个 HTTP 方法")
 }
 
+var errTooLarge = errors.New("请求体超过 1 MiB")
+
 func readBody(r *http.Request) ([]byte, error) {
 	if r.Body == nil {
 		return nil, errors.New("请求体为空")
 	}
 	defer r.Body.Close()
-	data, err := io.ReadAll(io.LimitReader(r.Body, maxBodySize))
+	data, err := io.ReadAll(io.LimitReader(r.Body, maxBodySize+1))
 	if err != nil {
 		return nil, err
+	}
+	if len(data) > maxBodySize {
+		return nil, errTooLarge
 	}
 	if len(data) == 0 {
 		return nil, errors.New("请求体为空")

@@ -15,34 +15,36 @@ object Teleports {
      */
     fun to(player: ServerPlayer, location: StoredLocation?, recordBack: Boolean = true): Boolean {
         if (location == null) return false
+        if (!location.isValid() || !player.isAlive) return false
         val level = location.resolve(player.server) ?: return false
-        if (recordBack) rememberBack(player)
-        player.teleportTo(level, location.x, location.y, location.z, location.yaw, location.pitch)
+        val origin = StoredLocation.of(player)
+        val moved = try {
+            player.teleportTo(level, location.x, location.y, location.z, emptySet(), location.yaw, location.pitch)
+        } catch (e: RuntimeException) {
+            org.voidkit.core.VoidkitCore.LOG.warn("传送失败 {}", player.uuid, e)
+            return false
+        }
+        if (!moved || player.level() !== level || player.distanceToSqr(location.x, location.y, location.z) > 1e-6) return false
         player.deltaMovement = Vec3.ZERO
-        runCatching { player.connection.resetPosition() }
+        player.fallDistance = 0f
+        player.connection.resetPosition()
+        if (recordBack && (origin.dim != location.dim || player.distanceToSqr(origin.x, origin.y, origin.z) > 1e-6)) {
+            rememberBack(player, origin)
+        }
         return true
     }
 
-    fun rememberBack(player: ServerPlayer) {
+    fun rememberBack(player: ServerPlayer, location: StoredLocation = StoredLocation.of(player)) {
         val store = DataStore.get() ?: return
-        store.profile(player.uuid, player.gameProfile.name).back = StoredLocation.of(player)
+        store.profile(player.uuid, player.gameProfile.name).back = location
         store.markDirty()
     }
 
     /** /back：回到上次记录的位置（死亡点或传送前位置），并把出发位置记为新的 back。 */
     fun back(player: ServerPlayer): Boolean {
         val store = DataStore.get() ?: return false
-        val profile = store.profile(player.uuid, player.gameProfile.name)
-        val target = profile.back ?: return false
-        // 出发位置必须**传送前**抓：teleportTo 之后 player 已经在目标点，
-        // 那时再 StoredLocation.of(player) 抓到的就是目的地本身，记下来等于没换，
-        // 第二次 /back 会变成空操作（回不去出发地）。
-        // 传送失败则不写回，保住原 back 点。
-        val origin = StoredLocation.of(player)
-        if (!to(player, target, recordBack = false)) return false
-        profile.back = origin
-        store.markDirty()
-        return true
+        val target = store.profile(player.uuid, player.gameProfile.name).back
+        return to(player, target)
     }
 
     fun hasBack(player: ServerPlayer): Boolean =

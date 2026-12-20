@@ -26,16 +26,17 @@ object ConfigEditor {
     private const val REMOTE_API_ID = "remote-api"
 
     /** 应用面板提交的配置；返回实际生效的键。调用方负责 [VoidkitCore.saveConfig] 与重载。 */
-    fun apply(json: JsonObject): List<String> {
-        val cfg = VoidkitCore.config
+    fun apply(json: JsonObject): List<String> = applyTo(json, VoidkitCore.config)
+
+    internal fun applyTo(json: JsonObject, cfg: VoidkitConfig): List<String> {
         val changed = ArrayList<String>()
 
         // ---------- 模块开关 ----------
-        json.getAsJsonObject("features")?.let { obj ->
+        json.get("features")?.takeIf { it.isJsonObject }?.asJsonObject?.let { obj ->
             obj.entrySet().forEach { (key, value) ->
                 if (!value.isJsonPrimitive || !value.asJsonPrimitive.isBoolean) return@forEach
                 val id = key.trim()
-                if (id.isEmpty() || id.length > 64) return@forEach
+                if (id == "core" || id.isEmpty() || id.length > 64) return@forEach
                 cfg.features[id] = value.asBoolean
                 changed += "features.$id"
             }
@@ -49,7 +50,7 @@ object ConfigEditor {
         // ---------- 世界显示名 ----------
         // 整表替换（不是逐键合并）：面板把完整的 worldNames 发过来，语义最直观；
         // 传 {} 即恢复「全部按路径原文显示」。键与值都做长度裁剪。
-        json.getAsJsonObject("worldNames")?.let { obj ->
+        json.get("worldNames")?.takeIf { it.isJsonObject }?.asJsonObject?.let { obj ->
             val names = LinkedHashMap<String, String>()
             obj.entrySet().forEach { (key, value) ->
                 if (!value.isJsonPrimitive || !value.asJsonPrimitive.isString) return@forEach
@@ -69,6 +70,10 @@ object ConfigEditor {
         }
         int(json, "autoSaveSeconds", 30, 3600)?.let { cfg.autoSaveSeconds = it; changed += "autoSaveSeconds" }
 
+        text(json, "language", 32)?.let {
+            cfg.language = org.voidkit.core.api.VoidkitLang.normalize(it)
+            changed += "language"
+        }
         cfg.normalize()
         return changed
     }

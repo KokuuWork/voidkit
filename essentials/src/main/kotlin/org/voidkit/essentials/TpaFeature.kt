@@ -1,6 +1,7 @@
 package org.voidkit.essentials
 
 import com.mojang.brigadier.CommandDispatcher
+import com.mojang.brigadier.arguments.StringArgumentType
 import com.mojang.brigadier.exceptions.CommandSyntaxException
 import net.minecraft.ChatFormatting
 import net.minecraft.commands.CommandSourceStack
@@ -15,7 +16,6 @@ import org.voidkit.core.api.Feature
 import org.voidkit.core.api.PublicNodes
 import org.voidkit.core.api.VoidkitServices
 import org.voidkit.core.data.StoredLocation
-import org.voidkit.core.teleport.Teleports
 import org.voidkit.core.util.Msg
 import org.voidkit.core.util.Text
 import java.util.UUID
@@ -34,10 +34,8 @@ class TpaFeature : Feature() {
         const val NODE = "voidkit.command.tpa"
     }
 
-    private data class Request(val from: UUID, val to: UUID, val here: Boolean, val expiresAt: Long)
-
     /** key = 被请求者 UUID。同一时刻每位玩家只保留一个待处理请求。 */
-    private val pending = ConcurrentHashMap<UUID, Request>()
+    private val pending = ConcurrentHashMap<UUID, TpaRequest>()
 
     override val id = "tpa"
     override val displayName = "玩家互传"
@@ -63,8 +61,14 @@ class TpaFeature : Feature() {
                         .executes { request(it.source, EntityArgument.getPlayer(it, "target"), true) }
                 )
         )
-        dispatcher.register(Commands.literal("tpaccept").requires(requires).executes { accept(it.source) })
-        dispatcher.register(Commands.literal("tpdeny").requires(requires).executes { deny(it.source) })
+        fun response(name: String, action: (CommandSourceStack, String?) -> Int) {
+            dispatcher.register(Commands.literal(name).requires(requires)
+                .executes { action(it.source, null) }
+                .then(Commands.argument("request", StringArgumentType.word())
+                    .executes { action(it.source, StringArgumentType.getString(it, "request")) }))
+        }
+        response("tpaccept", ::accept)
+        response("tpdeny", ::deny)
         dispatcher.register(Commands.literal("tpacancel").requires(requires).executes { cancel(it.source) })
     }
 
@@ -90,7 +94,8 @@ class TpaFeature : Feature() {
             Msg.err(from, "${target.gameProfile.name} 还有未处理的传送请求")
             return 0
         }
-        pending[target.uuid] = Request(from.uuid, target.uuid, here, now + ttl)
+        val request = TpaRequest(from.uuid, target.uuid, here, now + ttl)
+        pending[target.uuid] = request
 
         Msg.ok(from, "已向 ${target.gameProfile.name} 发送${if (here) "召唤" else "传送"}请求，等待回应…")
         // 用**可点击按钮**代替”请输入 /tpaccept"这种要记命令的提示。
@@ -100,8 +105,8 @@ class TpaFeature : Feature() {
                 "&8&m──────&r &e传送请求 &8&m──────\n" +
                     "  &f${Text.strip(from.gameProfile.name)} &7" +
                     (if (here) "请求你传送到他那里" else "请求传送到你这里") + "\n" +
-                    "  &8[&a&l接受&8](run:/tpaccept \"&7点一下同意\")  " +
-                    "&8[&c&l拒绝&8](run:/tpdeny \"&7点一下拒绝\")  " +
+                    "  &8[&a&l接受&8](run:/tpaccept ${request.token} \"&7点一下同意\")  " +
+                    "&8[&c&l拒绝&8](run:/tpdeny ${request.token} \"&7点一下拒绝\")  " +
                     "&8&o（${ttlSeconds} 秒内有效）"
             )
         )
@@ -109,11 +114,15 @@ class TpaFeature : Feature() {
     }
 
     @Throws(CommandSyntaxException::class)
-    private fun accept(source: CommandSourceStack): Int {
+    private fun accept(source: CommandSourceStack, token: String?): Int {
         val me = source.playerOrException
-        val request = take(me.uuid)
+        if (!EssentialsStore.config.tpaEnabled) {
+            Msg.err(me, "传送请求功能已关闭")
+            return 0
+        }
+        val request = pending.takeRequest(me.uuid, token, System.currentTimeMillis())
         if (request == null) {
-            Msg.err(me, "没有待处理的传送请求")
+            Msg.err(me, "该传送请求已失效或不存在")
             return 0
         }
         val from = source.server.playerList.getPlayer(request.from)
@@ -121,12 +130,28 @@ class TpaFeature : Feature() {
             Msg.err(me, "对方已离线，请求取消")
             return 0
         }
-        // here=true（/tpahere）：响应方（me）移动到发起方（from）身边
-        // here=false（/tpa）：发起方（from）移动到响应方（me）身边
-        val mover = if (request.here) me else from
-        val anchor = if (request.here) from else me
-        if (!Teleports.to(mover, StoredLocation.of(anchor))) {
-            Msg.err(me, "传送失败：目标维度不可用")
+        // here=true（/tpahere）：响应方移动到发起方身边
+        // here=false（/tpa）：发起方移动到响应方身边
+        if (!VoidkitServices.permission().has(from, NODE)) {
+            Msg.err(me, "发起者已无传送权限")
+            return 0
+        }
+        val plan = TpaPlans.afterAccept(request.from, request.to, request.here)
+        val mover = source.server.playerList.getPlayer(plan.mover)
+        val anchor = source.server.playerList.getPlayer(plan.anchor)
+        if (mover == null || anchor == null) {
+            Msg.err(me, "传送失败：参与者已离线")
+            return 0
+        }
+        val result = EssentialsTeleport.to(mover, StoredLocation.of(anchor))
+        if (!result.success) {
+            if (result.failure == TeleportFailure.COOLDOWN) {
+                pending.putIfAbsent(me.uuid, request)
+                if (mover !== me) Msg.err(me, "对方仍在冷却中，请稍后再次接受")
+                Msg.err(mover, "传送冷却中，还需 ${result.remainingSeconds} 秒")
+            } else {
+                Msg.err(me, "传送失败：目标维度不可用")
+            }
             return 0
         }
         if (request.here) {
@@ -140,11 +165,11 @@ class TpaFeature : Feature() {
     }
 
     @Throws(CommandSyntaxException::class)
-    private fun deny(source: CommandSourceStack): Int {
+    private fun deny(source: CommandSourceStack, token: String?): Int {
         val me = source.playerOrException
-        val request = take(me.uuid)
+        val request = pending.takeRequest(me.uuid, token, System.currentTimeMillis())
         if (request == null) {
-            Msg.err(me, "没有待处理的传送请求")
+            Msg.err(me, "该传送请求已失效或不存在")
             return 0
         }
         source.server.playerList.getPlayer(request.from)?.let {
@@ -165,16 +190,10 @@ class TpaFeature : Feature() {
         return 0
     }
 
-    private fun take(target: UUID): Request? {
-        val request = pending.remove(target) ?: return null
-        return if (request.expiresAt < System.currentTimeMillis()) null else request
-    }
-
     override fun onSecond(server: MinecraftServer) {
         val now = System.currentTimeMillis()
-        val expired = pending.filterValues { it.expiresAt < now }.keys.toList()
-        expired.forEach { key ->
-            val request = pending.remove(key) ?: return@forEach
+        pending.forEach { (key, request) ->
+            if (request.expiresAt > now || !pending.remove(key, request)) return@forEach
             server.playerList.getPlayer(request.from)?.sendSystemMessage(
                 Msg.prefix().append(Component.literal("传送请求已超时").withStyle(ChatFormatting.GRAY))
             )
@@ -188,6 +207,10 @@ class TpaFeature : Feature() {
     override fun onPlayerQuit(e: org.voidkit.core.api.events.VPlayerQuit) {
         val uuid = e.player.uuid
         pending.entries.removeIf { it.value.from == uuid || it.value.to == uuid }
+    }
+
+    override fun onReload(server: MinecraftServer) {
+        if (!EssentialsStore.config.tpaEnabled) pending.clear()
     }
 
     override fun onServerStop(server: MinecraftServer) {

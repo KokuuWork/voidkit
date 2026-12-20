@@ -15,6 +15,11 @@ import org.voidkit.core.util.Text
 import java.text.SimpleDateFormat
 import java.util.Date
 
+internal fun splitChatTemplate(template: String): Pair<String, String> =
+    template.substringBefore("{message}") to template.substringAfter("{message}", "")
+
+internal fun nameSegments(fragment: String): List<String> = fragment.split("{name}")
+
 /**
  * 聊天栏美化。配置在 `display/chat.json`。
  *
@@ -34,9 +39,6 @@ import java.util.Date
 class ChatFormatFeature : Feature() {
 
     private companion object {
-        /** 格式模板里的消息占位标记。 */
-        const val MESSAGE_TOKEN = "{message}"
-
         /** 玩家名占位标记。要单独渲染（挂悬停浮层），不能跟其它占位符一起做纯文本替换。 */
         const val NAME_TOKEN = "{name}"
     }
@@ -84,15 +86,13 @@ class ChatFormatFeature : Feature() {
             .replace("{group}", VoidkitServices.permission().groupOf(player))
             .replace("{world}", player.level().dimension().location().path)
 
-        val cursor = template.indexOf(MESSAGE_TOKEN)
-        val head = if (cursor >= 0) template.substring(0, cursor) else template
-        val tail = if (cursor >= 0) template.substring(cursor + MESSAGE_TOKEN.length) else ""
+        val (head, tail) = splitChatTemplate(template)
 
         // ---------- 4. 拼成完整消息 ----------
         val message: MutableComponent = Component.empty()
             .append(renderHead(head, player))
             .append(body(raw, canColor, canPlaceholder, ctx))
-            .append(Text.legacy(tail.replace(NAME_TOKEN, Text.strip(player.gameProfile.name))))
+            .append(renderHead(tail, player))
 
         // 🚨 取消原版广播，再自己广播 voidkit 的完整格式 —— 因为 Minecraft 1.19+ 的聊天
         // 是「原版 ChatType 装饰（`<玩家名>`）+ message 内容」两层：只改 message 的话，
@@ -104,19 +104,13 @@ class ChatFormatFeature : Feature() {
     }
 
     /**
-     * 渲染玩家名**之前**那段模板。
-     *
-     * 与尾段不同，这里要单独处理 `{name}` —— 给它挂上鼠标悬停浮层（坐标 / 等级 / 组别…）。
+     * 正文两侧的每个名字都使用同一套交互样式。
      * 玩家名本身必须先 [Text.strip] 再渲染：否则有人把名字改成 `&c假管理` 就能冒充管理员。
      */
     private fun renderHead(head: String, player: ServerPlayer): Component {
-        val idx = head.indexOf(NAME_TOKEN)
-        if (idx < 0) return Text.legacy(head)
-
-        val before = head.substring(0, idx)
-        val after = head.substring(idx + NAME_TOKEN.length)
+        if (NAME_TOKEN !in head) return Text.legacy(head)
         val nameText = Text.strip(player.gameProfile.name)
-        val nameComponent = Text.legacy(nameText)
+        val nameComponent = Component.literal(nameText)
 
         val cfg = DisplayStore.chat
         var style = Style.EMPTY
@@ -134,7 +128,12 @@ class ChatFormatFeature : Feature() {
         // 不接返回值会让悬停/点击**静默丢失**（表现为「名字点不了、悬停没说明」）。
         if (!style.isEmpty) nameComponent.setStyle(style)
 
-        return Text.legacy(before).append(nameComponent).append(Text.legacy(after))
+        val out = Component.empty()
+        nameSegments(head).forEachIndexed { index, part ->
+            if (index > 0) out.append(nameComponent.copy())
+            if (part.isNotEmpty()) out.append(Text.legacy(part))
+        }
+        return out
     }
 
     /**
@@ -166,7 +165,11 @@ class ChatFormatFeature : Feature() {
         val cfg = DisplayStore.chat
         var changed = false
 
-        json.get("enabled")?.takeIf { it.isJsonPrimitive }?.asBoolean?.let { cfg.enabled = it; changed = true }
+        json.get("enabled")?.let {
+            require(it.isJsonPrimitive && it.asJsonPrimitive.isBoolean) { "enabled 必须是布尔值" }
+            cfg.enabled = it.asBoolean
+            changed = true
+        }
         json.get("format")?.takeIf { it.isJsonPrimitive }?.asString?.takeIf { it.isNotBlank() }?.let {
             cfg.format = it.take(512); changed = true
         }
@@ -176,6 +179,13 @@ class ChatFormatFeature : Feature() {
         if (changed) {
             cfg.normalize()
             DisplayStore.saveChat()
+            if (json.has("enabled")) {
+                // 与核心开关保持一致，停用时立即清理已推送的内容。
+                val core = org.voidkit.core.VoidkitCore
+                if (core.config.features.remove(id) != null) core.saveConfig()
+                org.voidkit.core.core.PluginRegistry.reload(org.voidkit.core.api.VoidkitServer.require())
+                return true
+            }
         }
         return changed
     }

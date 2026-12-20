@@ -46,8 +46,7 @@ class DataStore private constructor(private val root: Path) {
 
         fun shutdown() {
             instance?.let { store ->
-                store.saveAll()
-                store.saveGlobal()
+                store.saveSnapshot()
                 store.joinLog.close()
             }
             instance = null
@@ -101,7 +100,6 @@ class DataStore private constructor(private val root: Path) {
             if (name != profile.lastName) {
                 profile.addKnownName(profile.lastName)
                 profile.lastName = name
-                profile.addKnownName(name)
                 markDirty()
             }
             names[name.lowercase()] = uuid
@@ -132,13 +130,34 @@ class DataStore private constructor(private val root: Path) {
     fun isDirty(): Boolean = dirty.get()
 
     fun save(profile: PlayerProfile) {
-        if (profile.uuid.isBlank()) return
-        writeJson(playersDir.resolve("${profile.uuid}.json"), profile)
+        saveProfile(profile)
+    }
+
+    private fun saveProfile(profile: PlayerProfile): Boolean {
+        if (profile.uuid.isBlank()) {
+            markDirty()
+            return false
+        }
+        return writeJson(playersDir.resolve("${profile.uuid}.json"), profile)
     }
 
     fun saveAll() {
-        profiles.values.forEach { save(it) }
+        saveProfiles()
+    }
+
+    private fun saveProfiles(): MutableList<String> {
         dirty.set(false)
+        val failed = mutableListOf<String>()
+        profiles.forEach { (id, profile) ->
+            if (!saveProfile(profile)) failed.add("players/$id.json")
+        }
+        return failed
+    }
+
+    internal fun saveSnapshot(): List<String> {
+        val failed = saveProfiles()
+        if (!writeJson(root.resolve("global.json"), global)) failed.add("global.json")
+        return failed
     }
 
     private fun loadProfile(uuid: UUID): PlayerProfile? {
@@ -152,9 +171,9 @@ class DataStore private constructor(private val root: Path) {
             ?: return null
 
         profile.normalize()
-        if (profile.uuid.isBlank()) profile.uuid = uuid.toString()
+        profile.uuid = uuid.toString()
         if (profile.lastName.isNotBlank()) names[profile.lastName.lowercase()] = uuid
-        profile.knownNames.forEach { names[it.lowercase()] = uuid }
+        profile.knownNames.forEach { names.putIfAbsent(it.lowercase(), uuid) }
         return profile
     }
 
@@ -182,7 +201,7 @@ class DataStore private constructor(private val root: Path) {
 
     // ---------- 落盘工具 ----------
 
-    private fun writeJson(file: Path, value: Any) {
+    private fun writeJson(file: Path, value: Any): Boolean {
         try {
             Files.createDirectories(file.parent)
             val tmp = file.resolveSibling("${file.fileName}.tmp")
@@ -192,8 +211,11 @@ class DataStore private constructor(private val root: Path) {
             } catch (_: Throwable) {
                 Files.move(tmp, file, StandardCopyOption.REPLACE_EXISTING)
             }
+            return true
         } catch (t: Throwable) {
+            markDirty()
             VoidkitCore.LOG.error("写入 {} 失败: {}", file, t.message)
+            return false
         }
     }
 }

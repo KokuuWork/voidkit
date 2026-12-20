@@ -1,5 +1,7 @@
 package org.voidkit.core.config
 
+import com.google.gson.JsonArray
+import com.google.gson.JsonObject
 import org.voidkit.core.VoidkitCore
 import org.voidkit.core.util.ConfigFiles
 
@@ -25,6 +27,32 @@ object LegacyConfig {
     /** 由 [VoidkitCore.loadConfig] 在改写文件之前调用。 */
     fun capture() {
         raw = runCatching { ConfigFiles.readRaw(VoidkitCore.CORE_FILE) }.getOrNull() ?: emptyMap()
+    }
+
+    internal fun display(relative: String): JsonObject? {
+        val name = relative.removePrefix("display/").removeSuffix(".json")
+        val fields = when (name) {
+            "motd" -> "updateSeconds rotation variants lines"
+            "tab" -> "updateSeconds header footer useGroupPrefix"
+            "scoreboard" -> "updateSeconds boards title lines"
+            "chat" -> "format colorEnabled colorPermission placeholderPermission blockMuted nameHover nameHoverEnabled nameClick"
+            else -> return null
+        }
+        val old = com.google.gson.Gson().toJsonTree(raw).asJsonObject
+        val section = old.get(name)?.takeIf { it.isJsonObject }?.asJsonObject
+        val result = JsonObject()
+        for (key in ("enabled $fields").split(' ')) {
+            val value = section?.get(key) ?: old.get(name + key.replaceFirstChar { it.uppercaseChar() }) ?: continue
+            if (!value.isJsonNull) result.add(key, value)
+        }
+        if (name == "motd" || name == "scoreboard") {
+            val list = if (name == "motd") "variants" else "boards"
+            val entry = JsonObject()
+            result.remove("lines")?.takeIf { it.isJsonArray }?.let { entry.add("lines", it) }
+            result.remove("title")?.let { entry.add("title", it) }
+            if (!result.has(list) && entry.size() > 0) result.add(list, JsonArray().apply { add(entry) })
+        }
+        return result.takeIf { it.size() > 0 }
     }
 
     /** 旧文件里有没有这一项（用来区分"设成了 false"和"根本没这一项"）。 */

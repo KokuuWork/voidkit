@@ -40,36 +40,31 @@ object PermissionManager : PermissionProvider {
 
     // ---------- 判断 ----------
 
-    override fun has(player: ServerPlayer, node: String): Boolean {
+    override fun has(player: ServerPlayer, node: String): Boolean =
+        evaluate(player.uuid, node, player.hasPermissions(ADMIN_LEVEL))
+
+    internal fun evaluate(uuid: UUID, node: String, op: Boolean, trace: MutableList<String>? = null): Boolean {
         val settings = PermissionStore.settings
-        if (settings.opBypass && player.hasPermissions(ADMIN_LEVEL)) return true
-        if (node.isBlank()) return settings.defaultValue
-
-        val now = System.currentTimeMillis()
-        val data = PermissionStore.find(player.uuid)
-
-        // ---- 1. 玩家自己的节点（优先级最高）----
+        fun decision(allowed: Boolean, reason: String): Boolean {
+            trace?.add(if (allowed) "✓ $reason → 允许" else "✗ $reason → 拒绝")
+            return allowed
+        }
+        if (settings.opBypass && op) return decision(true, "原版 OP 绕过")
+        if (node.isBlank()) return decision(settings.defaultValue, "空节点，使用默认值")
+        val data = PermissionStore.find(uuid)
         if (data != null) {
             data.normalize()
-            val own = data.ownNodes(now)
-            if (own.isNotEmpty()) {
-                // 后写的覆盖先写的：同一个人写 [a, -a] 时以 "-a" 为准
-                val hit = own.lastOrNull { matches(it, node) }
-                if (hit != null) return !hit.startsWith("-")
-            }
+            val hit = data.ownNodes(System.currentTimeMillis()).lastOrNull { matches(it, node) }
+            if (hit != null) return decision(!hit.startsWith("-"), "玩家级节点「$hit」命中")
         }
-
-        // ---- 2. 各组按权重从高到低 ----
-        for (group in groupsByWeightDesc(player.uuid)) {
+        trace?.add("· 玩家级节点没有匹配")
+        for (group in groupsByWeightDesc(uuid)) {
             val hit = group.permissions.lastOrNull { matches(it, node) }
-            if (hit != null) return !hit.startsWith("-")
+            if (hit != null) return decision(!hit.startsWith("-"), "组「${group.name}」(权重 ${group.weight}) 的「$hit」命中")
+            trace?.add("· 组「${group.name}」没有匹配")
         }
-
-        // ---- 3. 公开节点：玩家命令默认开放（显式否定已在上面提前返回）----
-        if (PublicNodes.isPublic(node)) return true
-
-        // ---- 4. 兜底 ----
-        return settings.defaultValue
+        if (PublicNodes.isPublic(node)) return decision(true, "公开节点")
+        return decision(settings.defaultValue, "未匹配，使用默认值")
     }
 
     /** 该玩家参与的所有组（含全部祖先），按权重从高到低排列。 */
@@ -187,44 +182,8 @@ object PermissionManager : PermissionProvider {
      *
      * 返回逐条命中的来源，格式与 LuckPerms 的 verbose 类似。
      */
-    fun explain(player: ServerPlayer, node: String): List<String> {
-        val settings = PermissionStore.settings
-        val lines = ArrayList<String>()
-
-        if (settings.opBypass && player.hasPermissions(ADMIN_LEVEL)) {
-            lines += "✓ 你是原版 OP（等级 ${ADMIN_LEVEL}），opBypass 开着 → 直接放行"
-            return lines
-        }
-
-        val now = System.currentTimeMillis()
-        val data = PermissionStore.find(player.uuid)
-        if (data != null) {
-            data.normalize()
-            val hit = data.ownNodes(now).lastOrNull { matches(it, node) }
-            if (hit != null) {
-                lines += (if (hit.startsWith("-")) "✗" else "✓") + " 玩家级节点「$hit」命中 → ${if (hit.startsWith("-")) "拒绝" else "允许"}"
-                return lines
-            }
-            lines += "· 玩家级节点没有匹配"
-        } else {
-            lines += "· 该玩家没有权限覆盖条目"
-        }
-
-        var matched = false
-        for (group in groupsByWeightDesc(player.uuid)) {
-            val hit = group.permissions.lastOrNull { matches(it, node) }
-            if (hit != null) {
-                lines += (if (hit.startsWith("-")) "✗" else "✓") + " 组「${group.name}」(权重 ${group.weight}) 的「$hit」命中 → ${if (hit.startsWith("-")) "拒绝" else "允许"}"
-                matched = true
-                break
-            }
-            lines += "· 组「${group.name}」(权重 ${group.weight}) 没有匹配"
-        }
-
-        if (!matched) {
-            lines += "· 所有组都没有匹配 → 用默认值 ${settings.defaultValue}"
-        }
-        return lines
+    fun explain(player: ServerPlayer, node: String): List<String> = mutableListOf<String>().also {
+        evaluate(player.uuid, node, player.hasPermissions(ADMIN_LEVEL), it)
     }
 
     /** 列出该玩家当前生效的全部节点（去重），供面板展示。 */

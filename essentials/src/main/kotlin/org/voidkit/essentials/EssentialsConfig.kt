@@ -16,7 +16,7 @@ import org.voidkit.core.util.ConfigFiles
  */
 class EssentialsConfig {
 
-    /** 默认组玩家能设几个家。单个权限组可以用 `voidkit.home.<数量>` 覆盖。 */
+    /** 默认组玩家能设几个家。单个权限组可以用 `voidkit.homes.limit.<数量>` 覆盖。 */
     var defaultHomeLimit: Int = 3
 
     /** 任何玩家都不能超过的家的硬上限。 */
@@ -39,7 +39,7 @@ class EssentialsConfig {
         if (maxHomes < 1) maxHomes = 32
         if (defaultHomeLimit > maxHomes) defaultHomeLimit = maxHomes
         if (tpaTimeoutSeconds <= 0) tpaTimeoutSeconds = 60
-        if (tpaTimeoutSeconds > 3600) tpaTimeoutSeconds = 3600
+        tpaTimeoutSeconds = tpaTimeoutSeconds.coerceIn(10, 3600)
         if (teleportCooldownSeconds < 0) teleportCooldownSeconds = 0
     }
 }
@@ -49,7 +49,7 @@ object EssentialsComments {
 
     val CONFIG: Map<String, String> = mapOf(
         "defaultHomeLimit" to "默认组玩家能设几个家。\n" +
-            "单个权限组可以用 voidkit.home.<数量> 节点覆盖，例如 voidkit.home.10。",
+            "单个权限组可以用 voidkit.homes.limit.<数量> 节点覆盖，例如 voidkit.homes.limit.10。",
         "maxHomes" to "任何玩家都不能超过的家数硬上限 —— 防止有人给自己组配一个天文数字。",
         "tpaEnabled" to "是否允许 /tpa /tpahere 这类传送请求。关掉后相关命令会被拒绝。",
         "tpaTimeoutSeconds" to "传送请求的有效期（秒），过期自动作废（10~3600）。\n" +

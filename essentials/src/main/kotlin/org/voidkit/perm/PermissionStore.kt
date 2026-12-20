@@ -56,38 +56,47 @@ object PermissionStore {
 
     // ---------- 加载 ----------
 
-    fun load() {
-        settings = ConfigFiles.load(
-            SETTINGS_FILE,
-            PermissionSettings::class.java,
-            PermComments.PERM_SETTINGS,
-        ) { PermissionSettings() }
-        settings.normalize()
+    private val gson = com.google.gson.Gson()
+    private var baseline = com.google.gson.JsonObject()
+    private var loadedPath: java.nio.file.Path? = null
+    private var lastRecovery: String? = null
 
-        groupFile = ConfigFiles.load(
-            GROUPS_FILE,
-            PermissionGroupFile::class.java,
-            PermComments.PERM_GROUPS,
-        ) { PermissionGroupFile().apply { groups = builtinGroups() } }
-        groupFile.normalize()
-        groupFile.groups.forEach { (name, group) ->
+    private fun readUsers(): PermissionUserFile {
+        val file = ConfigFiles.readExisting(USERS_FILE, PermissionUserFile::class.java) ?: PermissionUserFile()
+        file.normalize()
+        file.users.values.forEach { it.normalize() }
+        return file
+    }
+
+    @Synchronized
+    fun load() {
+        val path = ConfigFiles.resolve(USERS_FILE)
+        val nextSettings = ConfigFiles.readExisting(SETTINGS_FILE, PermissionSettings::class.java) ?: PermissionSettings()
+        nextSettings.normalize()
+        val nextGroups = ConfigFiles.readExisting(GROUPS_FILE, PermissionGroupFile::class.java)
+            ?: PermissionGroupFile().apply { groups = builtinGroups() }
+        nextGroups.normalize()
+        nextGroups.groups.forEach { (name, group) ->
             group.normalize()
             if (group.name.isBlank()) group.name = name
         }
-        ensureBuiltins()
-
-        userFile = ConfigFiles.load(
-            USERS_FILE,
-            PermissionUserFile::class.java,
-            PermComments.PERM_USERS,
-        ) { PermissionUserFile() }
-        userFile.normalize()
-        userFile.users.values.forEach { it.normalize() }
-        // 上次异常退出可能留下过期的临时权限
+        if (usersDirty && loadedPath == path) saveUsers()
+        val nextUsers = readUsers()
+        val snapshot = gson.toJsonTree(nextUsers.users).asJsonObject
         val now = System.currentTimeMillis()
-        userFile.users.values.forEach { it.pruneExpired(now) }
-
-        saveAll()
+        nextUsers.users.values.forEach { it.pruneExpired(now) }
+        if (!ConfigFiles.exists(USERS_FILE)) {
+            check(ConfigFiles.saveChecked(USERS_FILE, nextUsers, PermComments.PERM_USERS))
+        }
+        settings = nextSettings
+        groupFile = nextGroups
+        userFile = nextUsers
+        baseline = snapshot
+        loadedPath = path
+        usersDirty = false
+        ensureBuiltins()
+        saveGroups()
+        saveSettings()
         VoidkitCore.LOG.info(
             "权限数据就绪：{} 个组 / {} 个玩家覆盖 / OP 绕过={}",
             groups.size,
@@ -200,14 +209,53 @@ object PermissionStore {
 
     /** 有改动才落盘。由周期任务调用。 */
     fun flushIfDirty() {
-        if (!usersDirty) return
-        usersDirty = false
-        saveUsers()
+        if (usersDirty) saveUsers()
     }
 
     fun saveGroups() = ConfigFiles.save(GROUPS_FILE, groupFile, PermComments.PERM_GROUPS)
 
-    fun saveUsers() = ConfigFiles.save(USERS_FILE, userFile, PermComments.PERM_USERS)
+    internal fun persistGroups(): Boolean =
+        ConfigFiles.saveChecked(GROUPS_FILE, groupFile, PermComments.PERM_GROUPS)
+
+    @Synchronized
+    fun saveUsers() {
+        usersDirty = true
+        val path = ConfigFiles.resolve(USERS_FILE)
+        check(path == loadedPath)
+        val memory = gson.toJsonTree(users).asJsonObject
+        try {
+            val original = java.nio.file.Files.readString(path)
+            val disk = gson.toJsonTree(readUsers().users).asJsonObject
+            val merged = if (disk == baseline) memory else mergeUsers(baseline, memory, disk)
+            val next = if (merged === memory) userFile else
+                gson.fromJson(com.google.gson.JsonObject().apply { add("users", merged) }, PermissionUserFile::class.java)
+            check(original == java.nio.file.Files.readString(path)) { "users.json 正在被外部修改" }
+            check(ConfigFiles.saveChecked(USERS_FILE, next, PermComments.PERM_USERS)) { "users.json 写入失败" }
+            if (memory != merged) userFile = next
+            baseline = merged
+            usersDirty = false
+            lastRecovery = null
+        } catch (e: Exception) {
+            val pending = gson.toJson(userFile)
+            if (pending != lastRecovery) {
+                val backup = java.nio.file.Files.createTempFile(path.parent, "users-pending-", ".json.bak")
+                java.nio.file.Files.writeString(backup, pending)
+                lastRecovery = pending
+                VoidkitCore.LOG.error("权限写回失败，保留磁盘与内存，待合并副本：{}", backup, e)
+            }
+            throw e
+        }
+    }
+
+    internal fun detachGroup(name: String, fallback: String) {
+        for (data in users.values) {
+            if (data.group == name) {
+                data.group = fallback
+                markUsersDirty()
+            }
+            if (data.groups.removeAll { it == name }) markUsersDirty()
+        }
+    }
 
     fun saveSettings() = ConfigFiles.save(SETTINGS_FILE, settings, PermComments.PERM_SETTINGS)
 

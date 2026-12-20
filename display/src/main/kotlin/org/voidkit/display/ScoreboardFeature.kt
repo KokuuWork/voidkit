@@ -88,7 +88,7 @@ class ScoreboardFeature : Feature() {
 
         val scoreboard = server.scoreboard
         for (player in server.playerList.players) {
-            if (!due && !pending.remove(player.uuid.toString())) continue
+            if (!pending.remove(player.uuid.toString()) && !due) continue
             runCatching { render(scoreboard, server, player) }
                 .onFailure { VoidkitCore.LOG.warn("渲染 {} 的记分牌失败：{}", player.gameProfile.name, it.message) }
         }
@@ -137,8 +137,8 @@ class ScoreboardFeature : Feature() {
         }
 
         val name = objectiveName(player)
-        val title = Text.legacy(board.title)
         val ctx = PlaceholderRegistry.Context(server, player)
+        val title = Text.legacy(PlaceholderRegistry.resolve(board.title, ctx))
 
         // 行是纯字符串 —— 必须显式转成 § 格式码，否则客户端会把 "&a" 原样显示出来。
         // 顺带把 [文字](动作) 的动作剥掉：记分牌不支持点击事件。
@@ -170,22 +170,11 @@ class ScoreboardFeature : Feature() {
         }
         val target = objective ?: return
 
-        val sb = scoreboard as? net.minecraft.server.ServerScoreboard
-
-        // 清掉上一轮的全部行。刻意**不用「差集」**——差集依赖轮间逐字比较，像 %tps% 这种
-        // 每轮都变的行容易漏删；漏删的行会残留在客户端，表现为「TPS 行无限繁殖、记分牌越长越大」。
-        // 全删全设最稳（最多 15 行，开销可忽略）。
-        lastLines[name]?.forEach { old ->
-            val h = ScoreHolder.forNameOnly(old)
-            runCatching {
-                scoreboard.getOrCreatePlayerScore(h, target).reset()
-                // 🚨 reset 只改服务端状态，**不会广播「删除分数」给客户端** —— 必须显式调
-                // onPlayerScoreRemoved，否则客户端那一行永远留在侧边栏上。
-                sb?.onPlayerScoreRemoved(h, target)
-            }
+        // 只删除已经消失的行。reset() 会保留零分记录，导致动态行不断积累。
+        lastLines[name]?.filterNot { it in holders }?.forEach { old ->
+            scoreboard.resetSinglePlayerScore(ScoreHolder.forNameOnly(old), target)
         }
 
-        // 分数从下往上递减，保证显示顺序与配置一致
         var score = holders.size
         holders.forEach { holder ->
             scoreboard.getOrCreatePlayerScore(ScoreHolder.forNameOnly(holder), target).set(score--)
@@ -217,6 +206,9 @@ class ScoreboardFeature : Feature() {
     }
 
     private fun clearAll(server: MinecraftServer) {
+        lastLines.clear()
+        logged.clear()
+        pending.clear()
         val scoreboard = server.scoreboard
         // 先按在线玩家清，再兜底扫一遍自己的 objective（覆盖异常退出的残留）
         server.playerList.players.forEach { clearFor(scoreboard, it) }
@@ -234,7 +226,11 @@ class ScoreboardFeature : Feature() {
         val cfg = DisplayStore.scoreboard
         var changed = false
 
-        json.get("enabled")?.takeIf { it.isJsonPrimitive }?.asBoolean?.let { cfg.enabled = it; changed = true }
+        json.get("enabled")?.let {
+            require(it.isJsonPrimitive && it.asJsonPrimitive.isBoolean) { "enabled 必须是布尔值" }
+            cfg.enabled = it.asBoolean
+            changed = true
+        }
         json.get("updateSeconds")?.takeIf { it.isJsonPrimitive }?.asInt?.let {
             cfg.updateSeconds = it.coerceIn(1, 3600); changed = true
         }
@@ -262,6 +258,13 @@ class ScoreboardFeature : Feature() {
         if (changed) {
             cfg.normalize()
             DisplayStore.saveScoreboard()
+            if (json.has("enabled")) {
+                // 与核心开关保持一致，停用时立即清理已推送的内容。
+                val core = org.voidkit.core.VoidkitCore
+                if (core.config.features.remove(id) != null) core.saveConfig()
+                org.voidkit.core.core.PluginRegistry.reload(org.voidkit.core.api.VoidkitServer.require())
+                return true
+            }
             onReload(org.voidkit.core.api.VoidkitServer.require())
         }
         return changed

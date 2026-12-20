@@ -86,7 +86,7 @@ func (c *AgentClient) probe(ctx context.Context, srv *Server) *AgentState {
 
 	var stats struct {
 		Online        int     `json:"online"`
-		MaxPlayers    int     `json:"maxPlayers"`
+		MaxPlayers    *int    `json:"maxPlayers"`
 		TotalProfiles int     `json:"totalProfiles"`
 		UptimeMs      int64   `json:"uptimeMs"`
 		AvgTps        float64 `json:"avgTps"`
@@ -94,7 +94,7 @@ func (c *AgentClient) probe(ctx context.Context, srv *Server) *AgentState {
 		MemMaxMb      int64   `json:"memoryMaxMb"`
 		Version       string  `json:"version"`
 	}
-	if err := json.Unmarshal(data, &stats); err != nil {
+	if err := json.Unmarshal(data, &stats); err != nil || stats.MaxPlayers == nil {
 		st.Error = "返回内容不是合法 JSON（是不是把端口指到别的东西上了？）"
 		return st
 	}
@@ -102,7 +102,7 @@ func (c *AgentClient) probe(ctx context.Context, srv *Server) *AgentState {
 	st.Online = true
 	st.Error = ""
 	st.Players = stats.Online
-	st.MaxPlayers = stats.MaxPlayers
+	st.MaxPlayers = *stats.MaxPlayers
 	st.Profiles = stats.TotalProfiles
 	st.UptimeMs = stats.UptimeMs
 	st.AvgTps = stats.AvgTps

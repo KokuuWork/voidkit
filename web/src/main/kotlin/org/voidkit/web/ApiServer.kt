@@ -43,17 +43,16 @@ class ApiServer private constructor() {
     }
 
     private val gson = GsonBuilder().disableHtmlEscaping().create()
-    private val router = ApiRouter()
+    @Volatile private var router = ApiRouter()
     private val rateCounters = ConcurrentHashMap<String, AtomicInteger>()
 
-    private var httpServer: HttpServer? = null
+    @Volatile private var httpServer: HttpServer? = null
     private var executor: ExecutorService? = null
 
     @Volatile
     private var minecraftServer: MinecraftServer? = null
 
     private var rateWindowStart: Long = System.currentTimeMillis() / 1000L
-    private var routesRegistered = false
 
     fun router(): ApiRouter = router
 
@@ -67,13 +66,10 @@ class ApiServer private constructor() {
     @Synchronized
     fun start(server: MinecraftServer) {
         minecraftServer = server
-        if (running()) return
-
-        if (!routesRegistered) {
-            // 路由由各模块自己挂：RemoteApiFeature 负责内核通用接口（ApiDefaults），
-            // 其余模块挂各自的路由。这里只管“把大家的入口都装上”。
-            PluginRegistry.registerApi(router)
-            routesRegistered = true
+        router = ApiRouter().also { PluginRegistry.registerApi(it) }
+        if (running()) {
+            publishEndpoint(running = true)
+            return
         }
 
         val bind = WebStore.config.bind
@@ -99,31 +95,33 @@ class ApiServer private constructor() {
         } catch (t: Throwable) {
             VoidkitCore.LOG.error("管理 API 启动失败: {}", t.toString())
             stop()
+            throw IllegalStateException("管理 API 启动失败", t)
         }
     }
 
     @Synchronized
     fun stop() {
-        runCatching { httpServer?.stop(0) }
+        val old = httpServer
+        val pool = executor
         httpServer = null
-        runCatching { executor?.shutdownNow() }
         executor = null
+        minecraftServer = null
+        router = ApiRouter()
         publishEndpoint(running = false)
+        // 关闭请求可能来自当前 API。先允许它写完响应，不能阻塞游戏线程等自己。
+        if (old != null) {
+            Thread({
+                try { old.stop(2) } finally { pool?.shutdownNow() }
+            }, "Voidkit-API-stop").start()
+        }
     }
 
-    /**
-     * 把当前端点状态告诉内核。
-     *
-     * 为什么要绕这一圈：`/voidkit api` 要显示"监听在哪、开没开"，但那条命令在内核里，
-     * 而内核**不能** import 本插件（那就成了内核反向依赖插件）。所以由我们主动推一份
-     * 只含基本类型的快照过去，见 [org.voidkit.core.api.ServerEndpoint]。
-     */
     private fun publishEndpoint(running: Boolean) {
         val cfg = WebStore.config
         org.voidkit.core.api.ServerEndpoint.publish(
             org.voidkit.core.api.ServerEndpoint.Info(
-                bind = cfg.bind,
-                port = cfg.port,
+                bind = httpServer?.address?.hostString ?: cfg.bind,
+                port = httpServer?.address?.port ?: cfg.port,
                 running = running,
                 token = cfg.token,
                 rateLimitPerSecond = cfg.rateLimitPerSecond,
@@ -142,11 +140,15 @@ class ApiServer private constructor() {
         if (server.isSameThread) return task.call()
         val future = CompletableFuture<T>()
         server.execute {
+            if (future.isCancelled) return@execute
             runCatching { future.complete(task.call()) }
                 .onFailure { future.completeExceptionally(it) }
         }
         return try {
             future.get(20, TimeUnit.SECONDS)
+        } catch (e: java.util.concurrent.TimeoutException) {
+            future.cancel(false)
+            throw e
         } catch (e: ExecutionException) {
             // 拆掉包装，让 IllegalArgumentException 之类的业务异常能映射回 400 而不是 500
             throw e.cause ?: e
@@ -162,7 +164,6 @@ class ApiServer private constructor() {
                 val uri = exchange.requestURI
                 path = uri.path
                 query.putAll(parseQuery(uri.rawQuery))
-                body = readBody(exchange)
                 remoteIp = remoteIp(exchange)
                 authToken = extractToken(exchange)
             }
@@ -186,6 +187,12 @@ class ApiServer private constructor() {
                 }
             }
 
+            val bytes = exchange.requestBody.use { it.readNBytes(MAX_BODY_BYTES + 1) }
+            if (bytes.size > MAX_BODY_BYTES) {
+                respond(exchange, 413, ApiJson.error("too_large", "请求体超过 1 MiB"))
+                return
+            }
+            request.body = bytes.toString(StandardCharsets.UTF_8)
             val handler = router.match(request)
             if (handler == null) {
                 respond(exchange, 404, ApiJson.error("not_found", "接口不存在: ${request.path}"))
@@ -193,7 +200,17 @@ class ApiServer private constructor() {
             }
 
             try {
-                respond(exchange, 200, handler.handle(request))
+                // 业务处理读取玩家、世界和配置，统一与重载串行。网络 I/O 仍留在工作线程。
+                val result = onServer {
+                    check(exchange.httpContext.server === httpServer) { "服务已关闭" }
+                    val current = router.match(request) ?: throw IllegalStateException("模块已停用")
+                    current.handle(request)
+                }
+                respond(exchange, 200, result)
+            } catch (e: ClassCastException) {
+                respond(exchange, 400, ApiJson.error("bad_request", "字段类型不正确"))
+            } catch (e: UnsupportedOperationException) {
+                respond(exchange, 400, ApiJson.error("bad_request", "字段类型不正确"))
             } catch (e: IllegalArgumentException) {
                 respond(exchange, 400, ApiJson.error("bad_request", e.message ?: "参数错误"))
             } catch (e: IllegalStateException) {
@@ -230,18 +247,8 @@ class ApiServer private constructor() {
         return ""
     }
 
-    private fun remoteIp(exchange: HttpExchange): String {
-        exchange.requestHeaders.getFirst("X-Forwarded-For")?.let { forwarded ->
-            if (forwarded.isNotBlank()) {
-                return forwarded.substringBefore(',').trim()
-            }
-        }
-        return exchange.remoteAddress?.address?.hostAddress ?: "unknown"
-    }
-
-    private fun readBody(exchange: HttpExchange): String = runCatching {
-        exchange.requestBody.use { it.readNBytes(MAX_BODY_BYTES).toString(StandardCharsets.UTF_8) }
-    }.getOrDefault("")
+    private fun remoteIp(exchange: HttpExchange): String =
+        exchange.remoteAddress?.address?.hostAddress ?: "unknown"
 
     private fun parseQuery(rawQuery: String?): Map<String, String> {
         if (rawQuery.isNullOrEmpty()) return emptyMap()
