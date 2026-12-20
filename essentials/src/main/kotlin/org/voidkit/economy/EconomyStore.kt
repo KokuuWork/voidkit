@@ -57,7 +57,10 @@ object EconomyStore : EconomyProvider {
     @Volatile
     private var lastFlush = 0L
 
-    override val available: Boolean get() = VoidkitServer.isReady()
+    override val available: Boolean get() = VoidkitServer.isReady() &&
+        org.voidkit.core.api.VoidkitServices.economy() === this
+
+    override fun round(amount: Double): Double = Money.round(amount)
 
     // ---------- 读写 ----------
 
@@ -68,7 +71,11 @@ object EconomyStore : EconomyProvider {
             if (account == null) return@forEach
             // 补 normalize —— Gson 反序列化缺字段时是 null / 0
             if (account.name == null) account.name = ""
-            account.balance = round(account.balance)
+            account.balance = account.balance
+                .takeIf { it.isFinite() }
+                ?.coerceAtLeast(0.0)
+                ?.let(::round)
+                ?: 0.0
             accounts[uuid.lowercase()] = account
         }
         dirty = false
@@ -95,29 +102,44 @@ object EconomyStore : EconomyProvider {
     private fun accountOf(uuid: UUID, name: String? = null): Account =
         accounts.computeIfAbsent(uuid.toString().lowercase()) {
             Account().apply {
+                dirty = true
                 balance = EconomyConfigStore.config.startingBalance
                 lastChange = System.currentTimeMillis()
             }
-        }.also { if (!name.isNullOrBlank()) it.name = name }
+        }.also {
+            if (!name.isNullOrBlank() && it.name != name) {
+                it.name = name
+                dirty = true
+            }
+        }
+
+    fun join(player: ServerPlayer) {
+        accountOf(player.uuid, player.gameProfile.name)
+    }
 
     // ---------- EconomyProvider ----------
 
+    override fun balance(player: ServerPlayer): Double =
+        accountOf(player.uuid, player.gameProfile.name).balance
+
     override fun balance(uuid: UUID): Double = accounts[uuid.toString().lowercase()]?.balance ?: 0.0
 
-    override fun deposit(player: ServerPlayer, amount: Double, reason: String): Double {
-        val cfg = EconomyConfigStore.config
+    fun credit(player: ServerPlayer, amount: Double): Boolean {
         val account = accountOf(player.uuid, player.gameProfile.name)
-        val next = (account.balance + amount).coerceAtMost(cfg.maxBalance)
-        account.balance = round(next.coerceAtLeast(0.0))
+        account.balance = Money.credit(account.balance, amount, EconomyConfigStore.config.maxBalance) ?: return false
         account.lastChange = System.currentTimeMillis()
         dirty = true
-        return account.balance
+        return true
+    }
+
+    override fun deposit(player: ServerPlayer, amount: Double, reason: String): Double {
+        credit(player, amount)
+        return balance(player)
     }
 
     override fun withdraw(player: ServerPlayer, amount: Double, reason: String): Double {
         val account = accountOf(player.uuid, player.gameProfile.name)
-        if (account.balance < amount) return -1.0
-        account.balance = round(account.balance - amount)
+        account.balance = Money.debit(account.balance, amount) ?: return -1.0
         account.lastChange = System.currentTimeMillis()
         dirty = true
         return account.balance
@@ -126,6 +148,7 @@ object EconomyStore : EconomyProvider {
     override fun setBalance(player: ServerPlayer, amount: Double, reason: String) {
         val cfg = EconomyConfigStore.config
         val account = accountOf(player.uuid, player.gameProfile.name)
+        if (!amount.isFinite()) return
         account.balance = round(amount.coerceIn(0.0, cfg.maxBalance))
         account.lastChange = System.currentTimeMillis()
         dirty = true
@@ -133,17 +156,13 @@ object EconomyStore : EconomyProvider {
 
     override fun transfer(from: ServerPlayer, to: ServerPlayer, amount: Double): Boolean {
         val cfg = EconomyConfigStore.config
-        val tax = round(amount * cfg.taxPercent / 100.0)
-        val total = round(amount + tax)
-
+        if (from.uuid == to.uuid) return false
         val fromAccount = accountOf(from.uuid, from.gameProfile.name)
-        if (fromAccount.balance < total) return false
-
-        fromAccount.balance = round(fromAccount.balance - total)
-        fromAccount.lastChange = System.currentTimeMillis()
-
         val toAccount = accountOf(to.uuid, to.gameProfile.name)
-        toAccount.balance = round((toAccount.balance + amount).coerceAtMost(cfg.maxBalance))
+        val (left, after) = Money.transfer(fromAccount.balance, toAccount.balance, amount, cfg) ?: return false
+        fromAccount.balance = left
+        toAccount.balance = after
+        fromAccount.lastChange = System.currentTimeMillis()
         toAccount.lastChange = System.currentTimeMillis()
 
         dirty = true
@@ -161,22 +180,23 @@ object EconomyStore : EconomyProvider {
     override fun format(amount: Double): String {
         val cfg = EconomyConfigStore.config
         return cfg.format
-            .replace("{amount}", AMOUNT_FORMAT.format(round(amount)))
+            .replace("{amount}", AMOUNT_FORMAT.get().format(round(amount)))
             .replace("{currency}", cfg.currencyName)
     }
 
     /** 给面板/命令用的原始数字（不带货币名）。 */
-    fun plain(amount: Double): String = AMOUNT_FORMAT.format(round(amount))
+    fun plain(amount: Double): String = AMOUNT_FORMAT.get().format(round(amount))
 
     // ---------- 迁移用 ----------
 
     /** 把一个旧数据源里的余额搬进来（给将来从别的经济插件迁移留的口子）。 */
     fun importBalance(uuid: UUID, name: String, amount: Double) {
         val account = accountOf(uuid, name)
-        account.balance = round(amount)
+        if (!amount.isFinite()) return
+        account.balance = round(amount.coerceIn(0.0, EconomyConfigStore.config.maxBalance))
         account.lastChange = System.currentTimeMillis()
         dirty = true
     }
 
-    private val AMOUNT_FORMAT = DecimalFormat("#,##0.00")
+    private val AMOUNT_FORMAT = ThreadLocal.withInitial { DecimalFormat("#,##0.00") }
 }

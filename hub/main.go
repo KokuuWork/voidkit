@@ -73,7 +73,7 @@ func main() {
 	// 日志同时写控制台和 <数据目录>/hub.log。
 	// 既是运维习惯（服务该有日志文件），也解决了"用 start 拉起的窗口一闪而过、看不到错"的问题。
 	logPath := filepath.Join(*dataDir, "hub.log")
-	if logFile, err := os.OpenFile(logPath, os.O_CREATE|os.O_APPEND|os.O_WRONLY, 0o644); err == nil {
+	if logFile, err := os.OpenFile(logPath, os.O_CREATE|os.O_APPEND|os.O_WRONLY, 0o600); err == nil {
 		log.SetOutput(io.MultiWriter(os.Stdout, logFile))
 		defer logFile.Close()
 	} else {
@@ -115,8 +115,8 @@ func main() {
 	log.Printf("数据目录：%s", *dataDir)
 	log.Printf("日志文件：%s", logPath)
 	log.Printf("轮询：每 %d 秒一次，单台超时 %d 秒", cfg.PollSeconds, cfg.TimeoutSeconds)
-	log.Printf("面板登录：用户名 %s  密码 %s", hubUser, hubPassword)
-	log.Printf("机器令牌：%s（给脚本/监控用，面板登录用不上）", store.Token())
+	fmt.Printf("面板登录用户名 %s  密码 %s\n", hubUser, hubPassword)
+	log.Print("使用 -show-token 在本机查看机器令牌")
 	if n := len(store.Servers()); n == 0 {
 		log.Print("还没有受管服务器 —— 打开面板「服务器」页添加第一台")
 	} else {

@@ -9,7 +9,6 @@ import net.minecraft.server.level.ServerPlayer
 import org.voidkit.core.api.CommandPerms
 import org.voidkit.core.api.Feature
 import org.voidkit.core.data.StoredLocation
-import org.voidkit.core.teleport.Teleports
 import org.voidkit.core.util.Msg
 
 /**
@@ -63,8 +62,9 @@ class TeleportFeature : Feature() {
             Msg.err(actor, "不能把自己传送到自己身边")
             return 0
         }
-        if (!Teleports.to(target, StoredLocation.of(actor))) {
-            Msg.err(actor, "传送失败")
+        val result = EssentialsTeleport.to(target, StoredLocation.of(actor))
+        if (!result.success) {
+            Msg.err(actor, if (result.failure == TeleportFailure.COOLDOWN) "目标仍在传送冷却中" else "传送失败")
             return 0
         }
         Msg.ok(target, "你被传送到 ${actor.gameProfile.name} 身边")
@@ -77,7 +77,7 @@ class TeleportFeature : Feature() {
         var count = 0
         actor.server.playerList.players.forEach { player ->
             if (player.uuid == actor.uuid) return@forEach
-            if (Teleports.to(player, StoredLocation.of(actor))) count++
+            if (EssentialsTeleport.to(player, StoredLocation.of(actor)).success) count++
         }
         Msg.ok(actor, "已把 $count 名玩家传送到你身边")
         return count
@@ -85,8 +85,13 @@ class TeleportFeature : Feature() {
 
     @Throws(CommandSyntaxException::class)
     private fun tpo(actor: ServerPlayer, target: ServerPlayer): Int {
-        if (!Teleports.to(actor, StoredLocation.of(target))) {
-            Msg.err(actor, "传送失败")
+        if (target.uuid == actor.uuid) {
+            Msg.err(actor, "不能把自己传送到自己所在位置")
+            return 0
+        }
+        val result = EssentialsTeleport.to(actor, StoredLocation.of(target))
+        if (!result.success) {
+            Msg.err(actor, if (result.failure == TeleportFailure.COOLDOWN) "传送冷却中，还需 ${result.remainingSeconds} 秒" else "传送失败")
             return 0
         }
         Msg.ok(actor, "已传送到 ${target.gameProfile.name} 身边")

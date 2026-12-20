@@ -94,13 +94,6 @@ class ShopContainer(entries: List<ShopEntry>) : Container {
  *
  * ## 买入的扣钱 / 加物品顺序
  *
- * 1. 先只读判断余额（[EconomyStore.has]）——不够直接拒绝，别等加了物品才想起买不起；
- * 2. 再 `inventory.add` 加物品——背包满了就拒绝，**一分钱都不扣**；
- * 3. 最后才 [EconomyStore.withdraw] 扣钱——上一步 `has` 已确认余额足够，正常不会失败。
- *
- * 之所以「先加物品后扣钱」，是因为背包满是最常见的中断点，让它先发生就能天然
- * 做到「满背包不扣钱」，无需回滚货币。兜底分支里 withdraw 失败时把刚加的物品退掉，
- * 防止极端情况下玩家白拿。
  */
 class ShopMenu(
     containerId: Int,
@@ -112,7 +105,7 @@ class ShopMenu(
         // ⚠️ 不调用 super —— 一旦调用，原版就会按 PICKUP/QUICK_MOVE 处理这个槽位，
         //    玩家可以把商品图标拖到光标上带走，破坏「点击即购买」的语义。
         if (player !is ServerPlayer) return
-        if (slotId < 0) return
+        if (slotId < 0 || clickType != ClickType.PICKUP) return
 
         when {
             slotId in 0 until ITEM_SLOTS -> buy(player, slotId)
@@ -130,31 +123,30 @@ class ShopMenu(
     private fun buy(player: ServerPlayer, slot: Int) {
         val entry = container.entryAt(slot) ?: return
 
-        // 1. 先只读看钱够不够
-        if (!EconomyStore.has(player, entry.price)) {
-            Msg.err(player, "余额不足")
+        if (!EconomyStore.available || Values.file.values[entry.id] != entry.price ||
+            !org.voidkit.core.api.VoidkitServices.permission().has(player, "voidkit.economy.shop")) {
+            Msg.err(player, "商店已关闭或价格有变，请重新打开")
+            player.closeContainer()
             return
         }
-
         val item = Icons.of(entry.id)
-
-        // 2. 先加物品：背包满了就拒绝，不扣钱
-        if (!player.inventory.add(item)) {
+        val name = item.hoverName.string
+        // 主线程串行，商品只发一件。扣款成功再交付，背包拒收时恢复原余额。
+        if (player.inventory.freeSlot < 0 && player.inventory.getSlotWithRemainingSpace(item) < 0) {
             Msg.err(player, "背包已满")
             return
         }
-
-        // 3. 最后扣钱。上面 has 已确认余额够，这一步正常不会失败
-        val left = EconomyStore.withdraw(player, entry.price, "shop")
-        if (left < 0) {
-            // 兜底：极端情况下 withdraw 仍失败（例如余额被并发改动），
-            // 把刚加进去的物品退掉，不让玩家白拿。
-            player.inventory.removeItem(item)
+        val before = EconomyStore.balance(player)
+        if (EconomyStore.withdraw(player, entry.price, "shop") < 0) {
             Msg.err(player, "余额不足")
             return
         }
-
-        Msg.ok(player, "已购买「${item.hoverName.string}」×1，花费 ${EconomyStore.format(entry.price)}")
+        if (!player.inventory.add(item)) {
+            EconomyStore.setBalance(player, before, "shop-refund")
+            Msg.err(player, "背包已满")
+            return
+        }
+        Msg.ok(player, "已购买「$name」×1，花费 ${EconomyStore.format(entry.price)}")
     }
 
     companion object {
@@ -171,7 +163,7 @@ class ShopMenu(
             val entries = Values.file.values
                 .asSequence()
                 // 只卖精确物品 id：过滤掉 `#标签` 条目
-                .filter { (id, _) -> !id.startsWith("#") }
+                .filter { (id, price) -> !id.startsWith("#") && price > 0 }
                 // 解析物品，解析失败（id 写错 / 物品不存在）跳过
                 .mapNotNull { (id, price) -> if (Icons.exists(id)) ShopEntry(id, price) else null }
                 .toList()

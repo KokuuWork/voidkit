@@ -230,7 +230,7 @@ object MenuStore {
             icon = "minecraft:name_tag"
             name = "&e&l我的称号"
             lore = mutableListOf("&7打开称号界面")
-            action = "run:/title"
+            action = "run:/vtitle"
         }
         main.items["26"] = MenuItemDef().apply {
             icon = "minecraft:barrier"

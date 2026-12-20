@@ -96,20 +96,38 @@ object ConfigFiles {
                 gson.fromJson(CommentedJson.stripComments(text), type)?.let { return it }
             }.onFailure { VoidkitCore.LOG.warn("读取 {} 失败，改用默认值：{}", relative, it.message) }
         }
-        val created = fallback()
+        val created = if (Files.notExists(file) && relative.startsWith("display/")) {
+            org.voidkit.core.config.LegacyConfig.display(relative)?.let {
+                runCatching { gson.fromJson(it, type) }
+                    .onFailure { error -> VoidkitCore.LOG.warn("旧配置 {} 不兼容：{}", relative, error.message) }
+                    .getOrNull()
+            } ?: fallback()
+        } else fallback()
         save(relative, created, comments)
         return created
     }
 
     fun save(relative: String, value: Any, comments: Map<String, String> = emptyMap()) {
+        saveChecked(relative, value, comments)
+    }
+
+    fun <T : Any> readExisting(relative: String, type: Class<T>): T? {
         val file = resolve(relative)
-        runCatching {
+        if (Files.notExists(file)) return null
+        val text = CommentedJson.stripComments(Files.readString(file))
+        return requireNotNull(gson.fromJson(text, type)) { "$relative 内容为空" }
+    }
+
+    fun saveChecked(relative: String, value: Any, comments: Map<String, String>): Boolean {
+        val file = resolve(relative)
+        return runCatching {
             file.parent?.let { Files.createDirectories(it) }
             val text = CommentedJson.write(gson.toJsonTree(value), comments)
             val tmp = file.resolveSibling(file.fileName.toString() + ".tmp")
             Files.writeString(tmp, text, Charsets.UTF_8)
             Files.move(tmp, file, StandardCopyOption.REPLACE_EXISTING)
         }.onFailure { VoidkitCore.LOG.error("写入配置 {} 失败：{}", relative, it.message) }
+            .isSuccess
     }
 
     /** 供迁移使用：把一个 JSON 文件解析成原始 map（忽略注释，用于探测旧字段是否存在）。 */

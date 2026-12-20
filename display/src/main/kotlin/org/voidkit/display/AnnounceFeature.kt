@@ -58,7 +58,7 @@ class AnnounceFeature : Feature() {
     }
 
     override fun onSecond(server: MinecraftServer) {
-        if (!enabled) return
+        if (!enabled || !AnnounceStore.config.enabled) return
         val auto = AnnounceStore.config.auto
         if (!auto.enabled || auto.messages.isEmpty()) return
 
@@ -124,6 +124,7 @@ class AnnounceFeature : Feature() {
 
     /** 手动播报（供命令与 API 共用）。 */
     fun announce(server: MinecraftServer, text: String): Int {
+        if (!AnnounceStore.config.enabled) return 0
         val cfg = AnnounceStore.config
         val channel = Broadcast.parse(cfg.channel)
         val sent = Broadcast.sendToPlayers(server, render(server, text.split('\n')), channel)
@@ -200,7 +201,10 @@ class AnnounceFeature : Feature() {
     }
 
     private fun list(source: CommandSourceStack): Int {
-        val messages = AnnounceStore.config.auto.messages
+        val cfg = AnnounceStore.config
+        Msg.text(source, "&7公告：${if (cfg.enabled) "&a开" else "&7关"} &7| 手动通道 &f${cfg.channel}")
+        autoStatus(source)
+        val messages = cfg.auto.messages
         Msg.text(source, "&8===== 轮播内容（${messages.size} 条）=====")
         if (messages.isEmpty()) {
             Msg.text(source, "&7（空）去 display/announce.json 的 auto.messages 里添加")
@@ -254,6 +258,7 @@ class AnnounceFeature : Feature() {
             val body = request.requireField("message")
             val message = body.get("message").asString
             if (message.isBlank()) throw IllegalArgumentException("公告内容不能为空")
+            require(AnnounceStore.config.enabled) { "公告功能已关闭" }
             val sent = org.voidkit.core.api.VoidkitServer.onServer { announce(org.voidkit.core.api.VoidkitServer.require(), message) }
             ApiJson.obj("ok", true, "sent", sent, "message", "已发送公告给 $sent 名玩家")
         }

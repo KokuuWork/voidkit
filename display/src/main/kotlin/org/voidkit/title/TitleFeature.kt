@@ -36,10 +36,10 @@ import org.voidkit.core.util.Text
  * 称号系统。定义在 `voidkit/title/titles.json`。
  *
  * ```
- * /title            打开图形界面，点格子即佩戴
- * /title list       聊天列表（每个称号后面跟可点的「佩戴」）
- * /title set <id>   直接佩戴
- * /title clear      摘掉称号
+ * /vtitle            打开图形界面，点格子即佩戴
+ * /vtitle list       聊天列表（每个称号后面跟可点的「佩戴」）
+ * /vtitle set <id>   直接佩戴
+ * /vtitle clear      摘掉称号
  * ```
  *
  * ## 拥有关系直接复用权限系统
@@ -65,8 +65,8 @@ class TitleFeature : Feature() {
         // 佩戴/查看称号是玩家日常操作 → 公开；自定义称号另有 voidkit.title.custom 门槛
         PublicNodes.register(NODE)
 
-        dispatcher.register(
-            Commands.literal("title")
+        val command = dispatcher.register(
+            Commands.literal("vtitle")
                 .requires { it.player != null && VoidkitServices.permission().has(it, NODE) }
                 .executes { openGui(it.source.playerOrException) }
                 .then(Commands.literal("list").executes { listTitles(it.source) })
@@ -102,6 +102,11 @@ class TitleFeature : Feature() {
                         )
                 )
         )
+        // 原版 /title 用于屏幕标题。仅在未占用时提供旧别名。
+        if (dispatcher.root.getChild("title") == null) {
+            dispatcher.register(Commands.literal("title").requires(command.requirement)
+                .executes(command.command).redirect(command))
+        }
     }
 
     // ---------- 交互 ----------
@@ -139,10 +144,10 @@ class TitleFeature : Feature() {
         }
         mine.forEach { (id, def) ->
             val mark = if (id == current) "&a●" else "&8○"
-            lines += "$mark &f${Text.strip(def.display)} &8($id)  &8[&e佩戴&8](run:/title set $id)"
+            lines += "$mark &f${Text.strip(def.display)} &8($id)  &8[&e佩戴&8](run:/vtitle set $id)"
         }
         lines += ""
-        lines += "&8[&7摘掉称号&8](run:/title clear)  &8[&a图形界面&8](run:/title \"&7打开箱子界面\")"
+        lines += "&8[&7摘掉称号&8](run:/vtitle clear)  &8[&a图形界面&8](run:/vtitle \"&7打开箱子界面\")"
         lines.forEach { source.sendSuccess({ Text.legacy(it) }, false) }
         return 1
     }
@@ -188,7 +193,7 @@ class TitleFeature : Feature() {
             return "自定义称号最长 ${cfg.maxLength} 格，当前 $width 格"
         }
         val regex = runCatching { Regex(cfg.allowedPattern) }.getOrNull()
-        if (regex != null && !regex.matches(plain)) {
+        if (plain.isBlank() || regex == null || !regex.matches(plain)) {
             return "自定义称号含有非法字符"
         }
         return null
@@ -304,13 +309,14 @@ class TitleFeature : Feature() {
          */
         fun activeTitle(player: ServerPlayer): TitleDefinition? {
             val profile = DataStore.get()?.profile(player.uuid, null) ?: return null
-            if (profile.customTitle.isNotBlank()) {
+            val custom = TitleRegistry.custom
+            if (profile.customTitle.isNotBlank() && custom.enabled && VoidkitServices.permission().has(player, custom.permission)) {
                 return TitleDefinition(
                     display = TitleRegistry.custom.colorCode + profile.customTitle,
                     description = "自定义称号",
                 )
             }
-            return TitleRegistry.byId(profile.activeTitle)
+            return TitleRegistry.byId(profile.activeTitle)?.takeIf { canUse(player, it) }
         }
 
         /** 当前佩戴的 id 称号；自定义称号生效时返回空（自定义不走 id 体系，不参与列表标记）。 */
@@ -376,6 +382,12 @@ class TitleFeature : Feature() {
 
         override fun clicked(slotId: Int, button: Int, clickType: ClickType, player: Player) {
             // ⚠️ 刻意**不调用 super** —— 这是个只读界面；不调 super 就移不动物品
+            if (slotId !in 0 until ROWS * 9 || clickType != ClickType.PICKUP || player !== owner) return
+            if (org.voidkit.core.core.PluginRegistry.byId("titles")?.enabled != true ||
+                !VoidkitServices.permission().has(owner, NODE)) {
+                owner.closeContainer()
+                return
+            }
             val entry = entries.getOrNull(slotId) ?: return
             if (player !is ServerPlayer) return
             set(player, entry.first)

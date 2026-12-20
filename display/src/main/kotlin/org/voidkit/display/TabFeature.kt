@@ -1,5 +1,8 @@
 package org.voidkit.display
 
+import com.mojang.brigadier.CommandDispatcher
+import net.minecraft.commands.CommandSourceStack
+import net.minecraft.commands.Commands
 import net.minecraft.network.protocol.game.ClientboundTabListPacket
 import net.minecraft.server.MinecraftServer
 import net.minecraft.server.level.ServerPlayer
@@ -20,8 +23,7 @@ import kotlin.math.max
  * 用 [ClientboundTabListPacket] **逐个玩家**推送，所以 header/footer 里可以安全地放
  * 玩家自己的变量（`%ping%` `%playtime%` `%world%` `%x%`），每个玩家看到的数字各不相同。
  *
- * 顶栏底栏支持 `&` 颜色码、`%变量%`，以及 `[文字](run:/命令 "悬停提示")` 可点击语法 ——
- * 也就是说可以在 TAB 里放一排“点击回城/打开菜单”的按钮。
+ * TAB 保留富文本样式，/tablinks 在聊天栏提供相同内容的交互入口。
  *
  * 「按权限组显示前缀」走原版**队伍（Team）机制**：1.21.1 没有直接改列表显示名的公开 API，
  * 列表里显示的就是「队伍前缀 + 玩家名 + 队伍后缀」，所以只能按组统一，不能逐人定制。
@@ -35,7 +37,21 @@ class TabFeature : Feature() {
 
     override val id = "tab"
     override val displayName = "TAB 玩家列表"
-    override val description = "自定义 Tab 顶栏底栏，按权限组显示名字前缀，支持变量与点击"
+    override val description = "自定义 Tab 顶栏底栏，按权限组显示名字前缀，聊天交互入口 /tablinks"
+
+    override fun registerCommands(dispatcher: CommandDispatcher<CommandSourceStack>) {
+        dispatcher.register(Commands.literal("tablinks")
+            .requires { it.player != null }
+            .executes {
+                val player = it.source.playerOrException
+                val cfg = DisplayStore.tab
+                val ctx = PlaceholderRegistry.Context(player.server, player)
+                val lines = PlaceholderRegistry.resolve(cfg.header + cfg.footer, ctx)
+                if (lines.isEmpty()) return@executes 0
+                player.sendSystemMessage(Text.legacyLines(lines))
+                1
+            })
+    }
 
     override val defaultEnabled: Boolean get() = DisplayStore.tab.enabled
 
@@ -46,12 +62,17 @@ class TabFeature : Feature() {
     }
 
     override fun onReload(server: MinecraftServer) {
+        if (!DisplayStore.tab.useGroupPrefix) clearTeams(server)
         seconds = 0
         applyGroupPrefix(server)
         push(server)
     }
 
-    override fun onServerStop(server: MinecraftServer) = clearTeams(server)
+    override fun onServerStop(server: MinecraftServer) {
+        pending.clear()
+        clearTeams(server)
+        server.playerList.players.forEach { send(it, emptyList(), emptyList()) }
+    }
 
     override fun onSecond(server: MinecraftServer) {
         if (!enabled) return
@@ -66,7 +87,7 @@ class TabFeature : Feature() {
             return
         }
         for (player in server.playerList.players) {
-            if (!due && !pending.remove(player.uuid.toString())) continue
+            if (!pending.remove(player.uuid.toString()) && !due) continue
             // 到点刷新时顺便重设一次组前缀 —— 玩家可能刚被换组
             if (due) applyGroupPrefix(server, player)
             send(player, cfg.header, cfg.footer)
@@ -88,14 +109,20 @@ class TabFeature : Feature() {
 
     private fun push(server: MinecraftServer) {
         val cfg = DisplayStore.tab
-        if (cfg.header.isEmpty() && cfg.footer.isEmpty()) return
         server.playerList.players.forEach { send(it, cfg.header, cfg.footer) }
     }
+
+    private fun hasAction(text: net.minecraft.network.chat.Component): Boolean =
+        text.style.clickEvent != null || text.siblings.any { hasAction(it) }
 
     private fun send(player: ServerPlayer, headerLines: List<String>, footerLines: List<String>) {
         val ctx = PlaceholderRegistry.Context(player.server, player)
         val header = Text.legacyLines(PlaceholderRegistry.resolve(headerLines, ctx))
         val footer = Text.legacyLines(PlaceholderRegistry.resolve(footerLines, ctx))
+        if (hasAction(header) || hasAction(footer)) {
+            if (footerLines.isNotEmpty()) footer.append("\n")
+            footer.append(Text.legacy("&7输入 &f/tablinks &7在聊天栏使用以上操作"))
+        }
         runCatching { player.connection.send(ClientboundTabListPacket(header, footer)) }
             .onFailure { VoidkitCore.LOG.debug("推送 TAB 失败（{}）：{}", player.gameProfile.name, it.message) }
     }
@@ -115,6 +142,8 @@ class TabFeature : Feature() {
                 // 这是刻意的：display 不该知道组是怎么存的。
                 val group = VoidkitServices.permission().groupOf(player)
                 val teamName = TEAM_PREFIX + group.take(12)
+                val existing = scoreboard.getPlayersTeam(player.gameProfile.name)
+                if (existing != null && !existing.name.startsWith(TEAM_PREFIX)) return@runCatching
                 val team = scoreboard.getPlayerTeam(teamName) ?: scoreboard.addPlayerTeam(teamName)
 
                 val prefix = Text.legacy(VoidkitServices.permission().prefixOf(player))
@@ -145,7 +174,11 @@ class TabFeature : Feature() {
         val cfg = DisplayStore.tab
         var changed = false
 
-        json.get("enabled")?.takeIf { it.isJsonPrimitive }?.asBoolean?.let { cfg.enabled = it; changed = true }
+        json.get("enabled")?.let {
+            require(it.isJsonPrimitive && it.asJsonPrimitive.isBoolean) { "enabled 必须是布尔值" }
+            cfg.enabled = it.asBoolean
+            changed = true
+        }
         json.get("updateSeconds")?.takeIf { it.isJsonPrimitive }?.asInt?.let {
             cfg.updateSeconds = it.coerceIn(1, 3600); changed = true
         }
@@ -158,6 +191,13 @@ class TabFeature : Feature() {
         if (changed) {
             cfg.normalize()
             DisplayStore.saveTab()
+            if (json.has("enabled")) {
+                // 与核心开关保持一致，停用时立即清理已推送的内容。
+                val core = org.voidkit.core.VoidkitCore
+                if (core.config.features.remove(id) != null) core.saveConfig()
+                org.voidkit.core.core.PluginRegistry.reload(org.voidkit.core.api.VoidkitServer.require())
+                return true
+            }
             val server = org.voidkit.core.api.VoidkitServer.require()
             applyGroupPrefix(server)
             onReload(server)
@@ -177,7 +217,8 @@ class TabFeature : Feature() {
                 "useGroupPrefix", cfg.useGroupPrefix,
                 "header", ApiJson.arr(cfg.header),
                 "footer", ApiJson.arr(cfg.footer),
-                "clickable", true
+                "clickable", false,
+                "chatCommand", "/tablinks"
             )
         }
         router.get("/api/tab/preview") { _ ->

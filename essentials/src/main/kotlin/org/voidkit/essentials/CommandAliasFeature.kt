@@ -57,8 +57,8 @@ class CommandAliasFeature : Feature() {
         alias(dispatcher, "night", "time set night")
         alias(dispatcher, "noon", "time set noon")
         alias(dispatcher, "midnight", "time set midnight")
-        alias(dispatcher, "dawn", "time set sunrise")
-        alias(dispatcher, "dusk", "time set sunset")
+        alias(dispatcher, "dawn", "time set 0")
+        alias(dispatcher, "dusk", "time set 12000")
         alias(dispatcher, "freeze", "gamerule doDaylightCycle false")
         alias(dispatcher, "unfreeze", "gamerule doDaylightCycle true")
 
@@ -71,7 +71,7 @@ class CommandAliasFeature : Feature() {
         guarded("gr") {
             dispatcher.register(
                 Commands.literal("gr")
-                    .requires { VoidkitServices.permission().has(it, "voidkit.command.gamerule") }
+                    .requires { !CommandsStore.config.isDisabled("gr") && VoidkitServices.permission().has(it, "voidkit.command.gamerule") }
                     .then(
                         Commands.argument("rule", StringArgumentType.word())
                             .suggests { _, builder ->
@@ -102,7 +102,7 @@ class CommandAliasFeature : Feature() {
         guarded("diff") {
             dispatcher.register(
                 Commands.literal("diff")
-                    .requires { VoidkitServices.permission().has(it, "voidkit.command.difficulty") }
+                    .requires { !CommandsStore.config.isDisabled("diff") && VoidkitServices.permission().has(it, "voidkit.command.difficulty") }
                     .then(
                         Commands.argument("level", StringArgumentType.word())
                             .suggests { _, builder ->
@@ -126,7 +126,7 @@ class CommandAliasFeature : Feature() {
         guarded("gm") {
             dispatcher.register(
                 Commands.literal("gm")
-                    .requires { VoidkitServices.permission().has(it, "voidkit.command.gamemode") }
+                    .requires { !CommandsStore.config.isDisabled("gm") && VoidkitServices.permission().has(it, "voidkit.command.gamemode") }
                     .then(
                         Commands.argument("mode", StringArgumentType.word())
                             .suggests { _, builder ->
@@ -157,11 +157,10 @@ class CommandAliasFeature : Feature() {
 
     /** 注册一个「无参数、直接转发到原版」的简写。 */
     private fun alias(dispatcher: CommandDispatcher<CommandSourceStack>, name: String, command: String) {
-        if (CommandsStore.config.isDisabled(name)) return
         guarded(name) {
             dispatcher.register(
                 Commands.literal(name)
-                    .requires { VoidkitServices.permission().has(it, "voidkit.command.$name") }
+                    .requires { !CommandsStore.config.isDisabled(name) && VoidkitServices.permission().has(it, "voidkit.command.$name") }
                     .executes { runAsOp(it.source, command) }
             )
         }

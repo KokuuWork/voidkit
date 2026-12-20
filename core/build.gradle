@@ -30,3 +30,9 @@ if (rootProject.ext.engine == 'legacyforge') {
 } else {
     neoForge(runConfig)
 }
+
+dependencies { testImplementation "com.google.code.gson:gson:2.10.1" }
+
+// 测试配置迁移和写入失败路径时需要游戏提供的日志依赖。
+sourceSets.test.runtimeClasspath += sourceSets.main.compileClasspath
+dependencies { testRuntimeOnly "org.slf4j:slf4j-api:2.0.1" }

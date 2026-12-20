@@ -34,16 +34,22 @@ class StoredLocation(
     }
 
     fun dimensionKey(): ResourceKey<Level> =
-        ResourceKey.create(Registries.DIMENSION, ResourceLocation.parse(dim))
+        ResourceKey.create(Registries.DIMENSION, requireNotNull(ResourceLocation.tryParse(dim)))
 
     fun resolve(server: MinecraftServer?): ServerLevel? {
         if (server == null) return null
-        return runCatching { server.getLevel(dimensionKey()) }.getOrNull()
+        if (!isValid()) return null
+        return server.getLevel(dimensionKey())
     }
+
+    fun isValid(): Boolean =
+        !dim.isNullOrBlank() && ResourceLocation.tryParse(dim) != null &&
+            x in -30_000_000.0..<30_000_000.0 && z in -30_000_000.0..<30_000_000.0 &&
+            y in -20_000_000.0..<20_000_000.0 && yaw.isFinite() && pitch in -90f..90f
 
     fun shortDim(): String = dim.substringAfter(':', dim)
 
-    fun display(): String = "${shortDim()} ${x.roundToInt()}, ${y.roundToInt()}, ${z.roundToInt()}"
+    fun display(): String = if (!isValid()) "无效坐标" else "${shortDim()} ${x.roundToInt()}, ${y.roundToInt()}, ${z.roundToInt()}"
 
     override fun toString(): String = display()
 }

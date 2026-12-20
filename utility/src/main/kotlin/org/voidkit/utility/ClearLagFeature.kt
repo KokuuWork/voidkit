@@ -70,7 +70,17 @@ class ClearLagFeature : Feature() {
     override val defaultEnabled: Boolean = true
 
     /** 垃圾桶。跟着服务端生命周期走。 */
-    val bin = TrashBin()
+    var bin = TrashBin()
+        private set
+    private val personal = mutableMapOf<java.util.UUID, TrashBin>()
+    private var ready = false
+    private var unsavedServer: MinecraftServer? = null
+
+    private fun resetBins() {
+        bin.clear()
+        personal.values.forEach { it.clear() }
+        personal.clear()
+    }
 
     private var seconds = 0
 
@@ -91,8 +101,20 @@ class ClearLagFeature : Feature() {
     // ---------- 生命周期 ----------
 
     override fun onServerStart(server: MinecraftServer) {
+        ready = false
         ClearLagStore.load()
         seconds = 0
+        if (unsavedServer === server) {
+            unsavedServer = null
+            ready = true
+            return
+        }
+        val restored = RecoveryStore(server).load()
+        unsavedServer = null
+        resetBins()
+        bin = restored[null] ?: TrashBin()
+        restored.forEach { (owner, box) -> if (owner != null) personal[owner] = box }
+        ready = true
     }
 
     override fun onReload(server: MinecraftServer) {
@@ -100,9 +122,26 @@ class ClearLagFeature : Feature() {
         seconds = 0
     }
 
+    override fun onServerStop(server: MinecraftServer) {
+        if (!ready) return
+        ready = false
+        bin.invalidateMenus()
+        personal.values.forEach { it.invalidateMenus() }
+        unsavedServer = server
+        RecoveryStore(server).save(personal.values + bin)
+        unsavedServer = null
+        resetBins()
+        seconds = 0
+        lastRemoved = 0
+        lastDropped = 0
+        lastRunAt = 0
+        totalRemoved = 0
+    }
+
     override fun onSecond(server: MinecraftServer) {
-        if (!enabled) return
+        if (!enabled || !ready) return
         val cfg = ClearLagStore.config
+        if (!cfg.enabled) return
         val interval = cfg.intervalSeconds.coerceAtLeast(30)
         seconds++
 
@@ -127,7 +166,7 @@ class ClearLagFeature : Feature() {
         }
 
         // 逐秒倒数：默认关闭，开了才喊
-        if (cfg.countdownSeconds > 0 && until in 1..cfg.countdownSeconds) {
+        if (until != cfg.warnSeconds && cfg.countdownSeconds > 0 && until in 1..cfg.countdownSeconds) {
             Broadcast.send(
                 server,
                 Msg.prefix().append(Text.legacy("&c$until")),
@@ -141,45 +180,49 @@ class ClearLagFeature : Feature() {
 
     /** 一次完整清扫，返回移除的实体数。 */
     fun sweep(server: MinecraftServer): Int {
+        check(server.isSameThread && ready) { "回收箱尚未就绪或未在主线程" }
         val cfg = ClearLagStore.config
 
         // 上一轮的作废 —— 垃圾桶的语义就是”保留到下一次清扫前"
-        if (cfg.trashEnabled && !bin.isEmpty()) bin.clear()
+        resetBins()
 
         var removed = 0
-        var binned = 0L
+
         var dropped = 0L
         var budget = cfg.maxPerSweep
 
         server.allLevels.forEach { level ->
             if (budget <= 0) return@forEach
-            val targets = EntityTools.allEntities(level).filter { entity ->
-                // 预算扣减放在判定里，避免先把整张实体表过一遍（那本身就要遍历一次）
-                budget-- > 0 && shouldRemove(entity, cfg) && !keepProtected(entity)
-            }
+            val targets = level.allEntities.asSequence()
+                .filter { !it.isRemoved && shouldRemove(it, cfg) && !keepProtected(it) }
+                .take(budget).toList()
+            budget -= targets.size
             if (targets.isEmpty()) return@forEach
 
-            if (!cfg.trashEnabled) {
-                removed += EntityTools.remove(targets)
-                return@forEach
-            }
-
-            // 收集进垃圾桶；非物品类（经验球/箭/投掷物）直接删
-            val toDiscard = ArrayList<Entity>(targets.size)
-            targets.forEach { entity ->
+            for (entity in targets) {
+                if (entity.isRemoved) continue
                 if (entity is ItemEntity) {
-                    val stack = entity.item
-                    val accepted = bin.add(stack, stack.count.toLong(), cfg)
-                    dropped += stack.count - accepted
-                    binned += accepted
+                    val owner = try {
+                        dropOwner(entity)
+                    } catch (_: Exception) {
+                        continue // 无法判断归属时保留原物
+                    }
+                    if (owner != null && !cfg.trashEnabled) continue
+                    if (cfg.trashEnabled) {
+                        val box = if (owner == null) bin else personal.getOrPut(owner) { TrashBin(owner) }
+                        val stack = entity.item
+                        val accepted = box.add(stack, stack.count.toLong(), cfg)
+                        if (owner != null && accepted == 0L) continue
+                        dropped += stack.count - accepted
+                    }
                 }
-                // 不管收没收下，实体本身都要消失，否则会一直躺在地上被下一轮重复处理
-                toDiscard += entity
+                entity.discard()
+                removed++
             }
-            removed += EntityTools.remove(toDiscard)
         }
 
         val trimmed = if (cfg.trashEnabled) bin.trim(cfg.maxTypes) else TrimResult(0, 0)
+        val binned = bin.totalItems() + personal.values.sumOf { it.totalItems() }
         lastRemoved = removed
         lastDropped = dropped + trimmed.droppedItems
         lastRunAt = System.currentTimeMillis()
@@ -188,7 +231,7 @@ class ClearLagFeature : Feature() {
         if (removed > 0) {
             VoidkitCore.LOG.info(
                 "清扫完成：移除 {} 个实体，垃圾桶收到 {} 个物品（{} 种）{}",
-                removed, binned, bin.size(),
+                removed, binned, bin.size() + personal.values.sumOf { it.size() },
                 if (lastDropped > 0) "，另丢弃 $lastDropped 个（超出限额）" else ""
             )
             announceResult(server, removed, binned)
@@ -206,7 +249,7 @@ class ClearLagFeature : Feature() {
             append(Msg.prefix())
             append(Text.legacy("&7已清理 &a$removed &7个掉落物"))
             if (cfg.trashEnabled && binned > 0) {
-                append(Text.legacy("（&b${bin.size()} &7种已存入垃圾桶）"))
+                append(Text.legacy("（个人优先 /trash，公共先到先得 /trash public）"))
             }
         }
 
@@ -229,7 +272,8 @@ class ClearLagFeature : Feature() {
         is ItemEntity -> cfg.removeItems
         is ExperienceOrb -> cfg.removeXpOrbs
         // 箭矢先判：AbstractArrow 本身也是 Projectile，顺序不能反
-        is AbstractArrow -> cfg.removeArrows
+        is net.minecraft.world.entity.projectile.ThrownTrident -> false
+        is AbstractArrow -> cfg.removeArrows && entity.isNoPhysics.not() && entity.deltaMovement.lengthSqr() < 1e-8
         is Projectile -> cfg.removeProjectiles
         else -> false
     }
@@ -237,11 +281,13 @@ class ClearLagFeature : Feature() {
     /** 受保护的物品：完全不动。 */
     private fun keepProtected(entity: Entity): Boolean {
         if (entity !is ItemEntity) return false
+        if (entity.hasPickUpDelay()) return true
         if (TrashValue.idOf(entity.item) in ClearLagStore.protectedSet) return true
         return ClearLagStore.config.keepNamedItems && VItems.hasCustomName(entity.item)
     }
 
     private fun nextInSeconds(): Int {
+        if (!ClearLagStore.config.enabled) return -1
         val interval = ClearLagStore.config.intervalSeconds.coerceAtLeast(30)
         return (interval - seconds).coerceAtLeast(0)
     }
@@ -266,15 +312,22 @@ class ClearLagFeature : Feature() {
             Commands.literal("trash")
                 .requires { it.player != null && VoidkitServices.permission().has(it, "voidkit.clearlag.trash") }
                 .executes { openTrash(it.source.playerOrException) }
+                .then(Commands.literal("public").executes { openTrash(it.source.playerOrException, true) })
         )
     }
 
-    private fun openTrash(player: ServerPlayer): Int {
-        if (bin.isEmpty()) {
+    private fun openTrash(player: ServerPlayer, publicOnly: Boolean = false): Int {
+        if (!ready) {
+            Msg.err(player, "回收箱恢复未完成，请联系管理员")
+            return 0
+        }
+        val box = if (publicOnly) bin else personal[player.uuid]?.takeUnless { it.isEmpty() } ?: bin
+        if (box.isEmpty()) {
             Msg.info(player, "垃圾桶现在是空的 —— 等下一轮清扫后再来看看")
             return 1
         }
-        TrashMenu.open(player, bin)
+        if (box.owner != null) Msg.info(player, "个人箱仅本人可取，/trash public 打开公共箱")
+        TrashMenu.open(player, box)
         return 1
     }
 
@@ -282,7 +335,7 @@ class ClearLagFeature : Feature() {
         val removed = sweep(source.server)
         Msg.ok(source, "清扫完成，移除 $removed 个实体")
         if (!bin.isEmpty()) {
-            Msg.info(source, "垃圾桶现有 ${bin.size()} 种、共 ${bin.totalItems()} 个物品，用 /trash 查看")
+            Msg.info(source, "公共箱现有 ${bin.size()} 种、共 ${bin.totalItems()} 个物品，用 /trash public 查看")
         }
         return removed
     }
@@ -312,7 +365,8 @@ class ClearLagFeature : Feature() {
             EntityTools.countByCategory(level).forEach { (category, value) -> counts.merge(category, value, Int::plus) }
         }
         Msg.info(source, "===== 清扫状态 =====")
-        Msg.info(source, "间隔 ${cfg.intervalSeconds}s | 下次在 ${Msg.duration(nextInSeconds().toLong())}后")
+        if (!cfg.enabled) Msg.info(source, "定时清扫已关闭")
+        else Msg.info(source, "间隔 ${cfg.intervalSeconds}s | 下次在 ${Msg.duration(nextInSeconds().toLong())}后")
         Msg.info(source, "播报通道：${cfg.announceChannel} | 提前提醒 ${cfg.warnSeconds}s | 倒数 ${cfg.countdownSeconds}s")
         Msg.info(
             source,
@@ -321,7 +375,7 @@ class ClearLagFeature : Feature() {
         )
         Msg.info(
             source,
-            "垃圾桶：${if (cfg.trashEnabled) "开" else "关"} | ${bin.size()} 种 / ${bin.totalItems()} 个" +
+            "公共箱：${if (cfg.trashEnabled) "开" else "关"} | ${bin.size()} 种 / ${bin.totalItems()} 个" +
                 " | 上限 ${cfg.maxTypes} 种，垃圾每类留 ${cfg.junkKeepLimit}"
         )
         Msg.info(source, "上一轮移除 $lastRemoved 个（另丢弃 $lastDropped 个）| 累计 $totalRemoved 个")
@@ -340,71 +394,85 @@ class ClearLagFeature : Feature() {
 
     override fun registerApi(router: ApiRouter) {
         router.get("/api/clearlag") { _ ->
-            val cfg = ClearLagStore.config
-            ApiJson.obj(
-                "ok", true,
-                "enabled", enabled,
-                "intervalSeconds", cfg.intervalSeconds,
-                "warnSeconds", cfg.warnSeconds,
-                "countdownSeconds", cfg.countdownSeconds,
-                "announceChannel", cfg.announceChannel,
-                "nextInSeconds", nextInSeconds(),
-                "lastRemoved", lastRemoved,
-                "lastDropped", lastDropped,
-                "totalRemoved", totalRemoved,
-                "lastRunAt", lastRunAt,
-                "trash", ApiJson.obj(
-                    "enabled", cfg.trashEnabled,
-                    "types", bin.size(),
-                    "items", bin.totalItems(),
-                    "maxTypes", cfg.maxTypes,
-                    "junkKeepLimit", cfg.junkKeepLimit
-                ),
-                "rules", ApiJson.obj(
-                    "items", cfg.removeItems,
-                    "xpOrbs", cfg.removeXpOrbs,
-                    "arrows", cfg.removeArrows,
-                    "projectiles", cfg.removeProjectiles,
-                    "keepNamedItems", cfg.keepNamedItems,
-                    "protectedItems", ApiJson.arr(cfg.protectedItems),
-                    "trashItems", ApiJson.arr(cfg.trashItems)
+            VoidkitServer.onServer {
+                check(ready) { "回收箱尚未就绪" }
+                val cfg = ClearLagStore.config
+                ApiJson.obj(
+                    "ok", true,
+                    "enabled", cfg.enabled,
+                    "intervalSeconds", cfg.intervalSeconds,
+                    "warnSeconds", cfg.warnSeconds,
+                    "countdownSeconds", cfg.countdownSeconds,
+                    "announceChannel", cfg.announceChannel,
+                    "nextInSeconds", nextInSeconds(),
+                    "lastRemoved", lastRemoved,
+                    "lastDropped", lastDropped,
+                    "totalRemoved", totalRemoved,
+                    "lastRunAt", lastRunAt,
+                    "trash", ApiJson.obj(
+                        "enabled", cfg.trashEnabled,
+                        "scope", "public",
+                        "types", bin.size(),
+                        "items", bin.totalItems(),
+                        "maxTypes", cfg.maxTypes,
+                        "junkKeepLimit", cfg.junkKeepLimit
+                    ),
+                    "rules", ApiJson.obj(
+                        "items", cfg.removeItems,
+                        "xpOrbs", cfg.removeXpOrbs,
+                        "arrows", cfg.removeArrows,
+                        "projectiles", cfg.removeProjectiles,
+                        "keepNamedItems", cfg.keepNamedItems,
+                        "protectedItems", ApiJson.arr(cfg.protectedItems),
+                        "trashItems", ApiJson.arr(cfg.trashItems)
+                    )
                 )
-            )
+            }
         }
 
         /** 垃圾桶内容 —— 面板上直接看，不用进服。 */
         router.get("/api/clearlag/trash") { _ ->
-            ApiJson.obj(
-                "ok", true,
-                "types", bin.size(),
-                "items", bin.totalItems(),
-                "entries", bin.snapshot().map { entry ->
-                    ApiJson.obj(
-                        "id", TrashValue.idOf(entry.sample),
-                        "name", entry.sample.hoverName.string,
-                        "count", entry.count,
-                        "score", entry.score,
-                        "valuable", entry.valuable
-                    )
-                }
-            )
+            VoidkitServer.onServer {
+                check(ready) { "回收箱尚未就绪" }
+                ApiJson.obj(
+                    "ok", true,
+                    "scope", "public",
+                    "types", bin.size(),
+                    "items", bin.totalItems(),
+                    "entries", bin.snapshot().map { entry ->
+                        ApiJson.obj(
+                            "id", TrashValue.idOf(entry.sample),
+                            "name", entry.sample.hoverName.string,
+                            "count", entry.count,
+                            "score", entry.score,
+                            "valuable", entry.valuable
+                        )
+                    }
+                )
+            }
         }
 
         router.post("/api/clearlag/run") { _ ->
-            val removed = VoidkitServer.onServer { sweep(VoidkitServer.require()) }
-            ApiJson.obj(
-                "ok", true,
-                "removed", removed,
-                "trashTypes", bin.size(),
-                "trashItems", bin.totalItems(),
-                "message", "已清理 $removed 个实体"
-            )
+            VoidkitServer.onServer {
+                check(ready) { "回收箱尚未就绪" }
+                val removed = sweep(VoidkitServer.require())
+                ApiJson.obj(
+                    "ok", true,
+                    "removed", removed,
+                    "trashTypes", bin.size(),
+                    "trashItems", bin.totalItems(),
+                    "message", "已清理 $removed 个实体"
+                )
+            }
         }
 
         router.post("/api/clearlag/trash/clear") { _ ->
-            val before = bin.totalItems()
-            VoidkitServer.onServer { bin.clear() }
-            ApiJson.obj("ok", true, "message", "已清空垃圾桶（丢弃 $before 个物品）")
+            VoidkitServer.onServer {
+                check(ready) { "回收箱尚未就绪" }
+                val before = bin.totalItems()
+                bin.clear()
+                ApiJson.obj("ok", true, "message", "已清空公共回收箱（丢弃 $before 个物品）")
+            }
         }
     }
 }

@@ -25,7 +25,7 @@ class AutoBroadcast {
     var messages: MutableList<String> = mutableListOf(
         "&7欢迎来到本服务器，有问题可以 &f/help",
         "&7想快速回城就用 &f/spawn&7；回不去了用 &f/back",
-        "&7别忘了 &f/title &7设一个自己的称号",
+        "&7别忘了 &f/vtitle &7设一个自己的称号",
     )
 
     fun normalize() {

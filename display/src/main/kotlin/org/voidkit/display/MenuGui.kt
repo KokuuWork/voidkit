@@ -15,7 +15,9 @@ import org.voidkit.core.api.VoidkitServices
 import org.voidkit.core.util.Icons
 import org.voidkit.core.util.Msg
 import org.voidkit.core.util.Text
+import org.voidkit.core.placeholder.PlaceholderRegistry
 import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.ConcurrentLinkedDeque
 
 /**
  * 菜单界面的只读容器。
@@ -27,7 +29,8 @@ import java.util.concurrent.ConcurrentHashMap
  * 校验，不匹配会直接抛异常（玩家会看到“打开界面失败”）。所以这里不能固定写 54，
  * 必须跟着 `rows` 走。
  */
-class MenuContainer(private val def: MenuDef) : Container {
+class MenuContainer(private val def: MenuDef, player: ServerPlayer) : Container {
+    private val ctx = PlaceholderRegistry.Context(player.server, player)
 
     private val size: Int = def.capacity()
 
@@ -71,10 +74,10 @@ class MenuContainer(private val def: MenuDef) : Container {
         val stack = Icons.of(item.icon)
         stack.setCount(item.amount.coerceIn(1, 64))
         if (item.name.isNotBlank()) {
-            VItems.setCustomName(stack, Text.legacy(item.name))
+            VItems.setCustomName(stack, Text.legacy(PlaceholderRegistry.resolve(item.name, ctx)))
         }
         val lines = ArrayList<Component>()
-        item.lore.filter { it.isNotBlank() }.forEach { lines += Text.legacy(it) }
+        item.lore.filter { it.isNotBlank() }.forEach { lines += Text.legacy(PlaceholderRegistry.resolve(it, ctx)) }
         if (lines.isNotEmpty()) {
             VItems.setLore(stack, lines)
         }
@@ -134,7 +137,11 @@ class MenuGui(
     override fun clicked(slotId: Int, button: Int, clickType: ClickType, player: Player) {
         // ⚠️ 不调用 super —— 一旦调用，原版会按 PICKUP/QUICK_MOVE 处理，
         //    玩家能把菜单图标拖到光标上带走。
-        if (player !is ServerPlayer) return
+        if (player !is ServerPlayer || clickType != ClickType.PICKUP) return
+        if (org.voidkit.core.core.PluginRegistry.byId("menu")?.enabled != true || MenuStore.menuOf(menuName) !== def) {
+            player.closeContainer()
+            return
+        }
         val item = container.defAt(slotId) ?: return
 
         if (item.permission.isNotBlank() && !VoidkitServices.permission().has(player, item.permission)) {
@@ -186,7 +193,10 @@ class MenuGui(
 
     private fun execute(player: ServerPlayer, command: String, asConsole: Boolean) {
         if (command.isBlank()) return
-        val cmd = command.removePrefix("/")
+        val cmd = when (val raw = command.removePrefix("/")) {
+            "title" -> "vtitle" // 兼容旧版默认菜单
+            else -> raw
+        }
         runCatching {
             val source = if (asConsole) player.server.createCommandSourceStack() else player.createCommandSourceStack()
             player.server.commands.performPrefixedCommand(source, cmd)
@@ -194,7 +204,7 @@ class MenuGui(
             Msg.err(player, "菜单命令执行失败：${it.message}")
         }
         // 菜单点完通常就该关掉，否则界面会挡住命令的反馈消息
-        if (MenuStore.file.settings.closeOnAction) player.closeContainer()
+        if (MenuStore.file.settings.closeOnAction && player.containerMenu === this) player.closeContainer()
     }
 
     /** 发一条可点击的聊天提示 —— 用于 url / copy / suggest 这三类必须客户端响应的动作。 */
@@ -209,7 +219,7 @@ class MenuGui(
         player.sendSystemMessage(
             Msg.prefix().append(Text.legacy("&7$label  &8[&a点这里&8]($kind:$value \"&7点一下\")"))
         )
-        if (MenuStore.file.settings.closeOnAction) player.closeContainer()
+        if (MenuStore.file.settings.closeOnAction && player.containerMenu === this) player.closeContainer()
     }
 }
 
@@ -224,16 +234,16 @@ object MenuNav {
 
     private const val MAX_DEPTH = 16
 
-    private val history = ConcurrentHashMap<String, ArrayDeque<String>>()
+    private val history = ConcurrentHashMap<String, ConcurrentLinkedDeque<String>>()
 
     fun push(player: ServerPlayer, menu: String) {
-        val stack = history.computeIfAbsent(player.uuid.toString()) { ArrayDeque() }
+        val stack = history.computeIfAbsent(player.uuid.toString()) { ConcurrentLinkedDeque() }
         // 防止递归菜单把内存撑爆
         if (stack.size >= MAX_DEPTH) stack.removeFirst()
         stack.addLast(menu)
     }
 
-    fun pop(player: ServerPlayer): String? = history[player.uuid.toString()]?.removeLastOrNull()
+    fun pop(player: ServerPlayer): String? = history[player.uuid.toString()]?.pollLast()
 
     fun clear(player: ServerPlayer) {
         history.remove(player.uuid.toString())
@@ -252,11 +262,11 @@ object MenuFeatureOpener {
             Msg.err(player, "菜单 $menuName 不存在")
             return
         }
-        val container = MenuContainer(def)
+        val container = MenuContainer(def, player)
         player.openMenu(
             SimpleMenuProvider(
                 { id, inventory, _ -> MenuGui(id, inventory, def, menuName, container) },
-                Text.legacy(def.title)
+                Text.legacy(PlaceholderRegistry.resolve(def.title, PlaceholderRegistry.Context(player.server, player)))
             )
         )
         playOpenSound(player)

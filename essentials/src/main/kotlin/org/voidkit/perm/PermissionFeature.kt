@@ -65,13 +65,25 @@ class PermissionFeature : Feature() {
         PermissionStore.flushIfDirty()
     }
 
-    override fun onServerStop(server: MinecraftServer) = PermissionStore.saveAll()
+    override fun onServerAboutToStart(server: MinecraftServer) {
+        PermissionStore.load()
+        org.voidkit.core.api.VoidkitServices.installPermission(PermissionManager)
+    }
+
+    override fun onServerStop(server: MinecraftServer) {
+        val services = org.voidkit.core.api.VoidkitServices
+        if (services.permission() === PermissionManager) {
+            services.installPermission(org.voidkit.core.api.VanillaPermissionProvider)
+            PermissionStore.flushIfDirty()
+        }
+    }
 
     override fun onReload(server: MinecraftServer) {
-        // 先落盘、再重读。反过来的话，「刚用 /perm 改完、立刻 /vk reload」会把那一秒内
-        // 还没来得及写盘的权限改动冲掉（磁盘上还是旧值）—— 这是重载路径上的数据丢失窗口。
-        PermissionStore.flushIfDirty()
-        PermissionStore.load()
+        try {
+            PermissionStore.load()
+        } catch (e: Exception) {
+            org.voidkit.core.core.PluginRegistry.reportReloadFailure(id, e)
+        }
     }
 
     // ---------- 命令 ----------
@@ -175,12 +187,13 @@ class PermissionFeature : Feature() {
             Msg.err(source, "这个子命令只能由玩家执行")
             return 0
         }
-        val result = PermissionManager.has(player, node)
+        val trace = mutableListOf<String>()
+        val result = PermissionManager.evaluate(player.uuid, node, player.hasPermissions(PermissionManager.ADMIN_LEVEL), trace)
         source.sendSuccess(
             { Text.legacy("&7节点 &f$node &7→ " + if (result) "&a有权限" else "&c无权限") },
             false,
         )
-        PermissionManager.explain(player, node).forEach { line ->
+        trace.forEach { line ->
             source.sendSuccess({ Text.legacy("  &8$line") }, false)
         }
         return 1
@@ -339,7 +352,7 @@ class PermissionFeature : Feature() {
         val tempLines = data.tempPermissions
             .filter { it.node.isNotBlank() }
             .map { temp ->
-                val state = if (temp.until in 1 until now) "已过期" else "生效中"
+                val state = if (temp.until in 1..now) "已过期" else "生效中"
                 "&7· &f${temp.node} &8($state${if (temp.until > 0) "，至 ${java.text.SimpleDateFormat("MM-dd HH:mm").format(java.util.Date(temp.until))}" else ""})"
             }
 
@@ -415,27 +428,13 @@ class PermissionFeature : Feature() {
                 if (!group.parents.remove(arg)) { Msg.info(source, "不是父组"); return 1 }
             }
 
-            "prefix" -> {
-                group.prefix = arg
-                Msg.ok(source, "已设置 $name 的前缀")
-                PermissionStore.saveGroups()
-                return 1
-            }
-
-            "suffix" -> {
-                group.suffix = arg
-                Msg.ok(source, "已设置 $name 的后缀")
-                PermissionStore.saveGroups()
-                return 1
-            }
+            "prefix", "setprefix" -> group.prefix = arg
+            "suffix" -> group.suffix = arg
 
             "weight" -> {
                 val weight = arg.toIntOrNull()
                 if (weight == null) { Msg.err(source, "权重要是整数"); return 0 }
                 group.weight = weight
-                Msg.ok(source, "已把 $name 的权重设为 $weight")
-                PermissionStore.saveGroups()
-                return 1
             }
 
             else -> {
@@ -444,7 +443,7 @@ class PermissionFeature : Feature() {
             }
         }
 
-        PermissionStore.saveGroups()
+        if (!persistGroups(source)) return 0
         Msg.ok(source, "已更新组 $name")
         // 组一变，所有人的前缀/权限都可能变，立刻重推一次展示层
         refreshDisplay(source.server)
@@ -496,11 +495,17 @@ class PermissionFeature : Feature() {
         return 1
     }
 
+    private fun persistGroups(source: CommandSourceStack): Boolean {
+        if (PermissionStore.persistGroups()) return true
+        Msg.err(source, "组变更仅在内存中生效，groups.json 保存失败，请检查日志")
+        return false
+    }
+
     private fun createGroup(source: CommandSourceStack, name: String?): Int {
         if (name.isNullOrBlank()) { Msg.err(source, "用法：/perm create <组名>"); return 0 }
         if (PermissionStore.groups.containsKey(name)) { Msg.info(source, "组 $name 已存在"); return 1 }
         PermissionStore.groups[name] = PermissionGroupData(name = name, prefix = "&7")
-        PermissionStore.saveGroups()
+        if (!persistGroups(source)) return 0
         Msg.ok(source, "已创建组 $name（记得给它加节点或父组）")
         return 1
     }
@@ -514,20 +519,28 @@ class PermissionFeature : Feature() {
         if (PermissionStore.groups.remove(name) == null) { Msg.err(source, "没有名为 $name 的组"); return 0 }
         // 把还在用这个组的玩家挪回默认组，免得他们变成“无组”状态
         val fallback = PermissionStore.settings.defaultGroup
-        PermissionStore.users.values.forEach { data ->
-            if (data.group == name) { data.group = fallback; PermissionStore.markUsersDirty() }
-            data.groups.remove(name)
+        PermissionStore.detachGroup(name, fallback)
+        try {
+            PermissionStore.flushIfDirty()
+        } catch (e: Exception) {
+            VoidkitCore.LOG.error("删除组时保存用户失败", e)
+            Msg.err(source, "删除未完成，用户变更未落盘，请检查日志")
+            return 0
         }
-        PermissionStore.saveGroups()
+        if (!persistGroups(source)) return 0
         Msg.ok(source, "已删除组 $name，原属该组的玩家已挪到 $fallback")
         refreshDisplay(source.server)
         return 1
     }
 
     private fun reloadCmd(source: CommandSourceStack): Int {
-        // 与 Feature.onReload 同样的顺序要求：先落盘再重读，否则刚落盘的改动会被旧值覆盖。
-        PermissionStore.flushIfDirty()
-        PermissionStore.load()
+        try {
+            PermissionStore.load()
+        } catch (e: Exception) {
+            VoidkitCore.LOG.error("权限重载失败", e)
+            Msg.err(source, "权限重载失败，请检查文件及待合并副本，详见日志")
+            return 0
+        }
         Msg.ok(source, "权限数据已从磁盘重载")
         refreshDisplay(source.server)
         return 1
@@ -555,6 +568,18 @@ class PermissionFeature : Feature() {
     // ---------- API ----------
 
     override fun registerApi(router: ApiRouter) {
+        router.post("/api/players/{key}/group") { request ->
+            val profile = org.voidkit.core.api.PlayerViews.resolve(request.param("key"))
+                ?: throw IllegalArgumentException("找不到玩家")
+            val group = request.requireField("group").get("group").asString.trim()
+            val uuid = java.util.UUID.fromString(profile.uuid)
+            require(PermissionManager.setGroup(uuid, group)) { "权限组不存在" }
+            PermissionStore.flushIfDirty()
+            val server = org.voidkit.core.api.VoidkitServer.require()
+            server.playerList.getPlayer(uuid)?.let { server.commands.sendCommands(it) }
+            ApiJson.obj("ok", true, "group", group, "player", profile.lastName)
+        }
+
         router.get("/api/permissions/groups") { _ ->
             ApiJson.obj(
                 "ok", true,

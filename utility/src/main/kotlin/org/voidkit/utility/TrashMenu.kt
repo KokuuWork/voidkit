@@ -46,6 +46,9 @@ class TrashContainer(
     /** 预渲染好的显示物品（避免每次同步都重建 ItemStack）。 */
     private val displays: Array<ItemStack?> = arrayOfNulls(TrashMenu.TOTAL_SLOTS)
 
+    private val round = bin.rounds
+    private var revision = bin.revision
+
     init {
         bin.snapshot().take(TrashMenu.ITEM_SLOTS).forEachIndexed { index, entry ->
             keys[index] = entry.key
@@ -58,6 +61,7 @@ class TrashContainer(
 
     /** 某格取空后调用：置空并刷新。 */
     fun forget(slot: Int) {
+        revision = bin.revision
         if (slot !in keys.indices) return
         keys[slot] = null
         displays[slot] = null
@@ -66,6 +70,7 @@ class TrashContainer(
 
     /** 取回一部分后仍有剩余：刷新那一格的显示数量。 */
     fun refresh(slot: Int) {
+        revision = bin.revision
         val key = keys.getOrNull(slot) ?: return
         displays[slot] = bin.byKey(key)?.let { render(it) }
         refreshButtons()
@@ -91,7 +96,8 @@ class TrashContainer(
     /** [Container] 继承自 `Clearable`，原版在容器被丢弃时会调它。垃圾桶是只读视图，不清。 */
     override fun clearContent() = Unit
 
-    override fun stillValid(player: Player): Boolean = true
+    override fun stillValid(player: Player): Boolean =
+        round == bin.rounds && revision == bin.revision && bin.accessibleBy(player.uuid)
 
     override fun canPlaceItem(slot: Int, stack: ItemStack): Boolean = false
 
@@ -180,7 +186,11 @@ class TrashMenu(
         // ⚠️ 不调用 super —— 一旦调用，原版就会按 PICKUP/QUICK_MOVE 处理这个槽位，
         //    玩家可以把垃圾桶里的东西拖到光标上带走，绕过我们的“取回”逻辑。
         if (player !is ServerPlayer) return
-        if (slotId < 0) return
+        if (slotId < 0 || clickType != ClickType.PICKUP) return
+        if (!trash.stillValid(player) || !VoidkitServices.permission().has(player, "voidkit.clearlag.trash")) {
+            player.closeContainer()
+            return
+        }
 
         when (slotId) {
             in 0 until ITEM_SLOTS -> takeOne(player, slotId)
@@ -205,7 +215,7 @@ class TrashMenu(
         val remainder = give(player, entry.sample, entry.count)
         if (remainder > 0) {
             // 背包塞不下 —— 剩下的放回垃圾桶，别凭空消失
-            bin.add(entry.sample, remainder, ClearLagStore.config)
+            bin.restore(entry, remainder)
             Msg.err(player, "背包放不下，还有 ${format(remainder)} 个留在垃圾桶里")
             trash.refresh(slot)
         } else {
@@ -226,22 +236,22 @@ class TrashMenu(
             val entry = bin.take(key) ?: return@forEach
             val remainder = give(player, entry.sample, entry.count)
             if (remainder > 0) {
-                bin.add(entry.sample, remainder, ClearLagStore.config)
-            } else {
-                kinds++
+                bin.restore(entry, remainder)
             }
+            if (entry.count > remainder) kinds++
             taken += entry.count - remainder
         }
         if (kinds == 0) {
             Msg.err(player, "背包空间不足，没能取回任何物品")
         } else {
-            Msg.ok(player, "已取回 $kinds 种、共 ${format(taken)} 个物品" + if (taken < keys.size) "（背包满了，剩余的仍留在桶里）" else "")
+            val remaining = keys.any { bin.byKey(it) != null }
+            Msg.ok(player, "已取回 $kinds 种、共 ${format(taken)} 个物品" + if (remaining) "（背包满了，剩余的仍留在桶里）" else "")
         }
         player.closeContainer()
     }
 
     private fun clear(player: ServerPlayer) {
-        if (!VoidkitServices.permission().has(player, CLEAR_NODE)) {
+        if (bin.owner != null || !VoidkitServices.permission().has(player, CLEAR_NODE)) {
             Msg.err(player, "你没有清空垃圾桶的权限")
             return
         }
@@ -265,8 +275,17 @@ class TrashMenu(
             val chunk = minOf(remaining, perStack.toLong()).toInt()
             val stack = sample.copy()
             stack.setCount(chunk)
-            if (!player.inventory.add(stack)) break
-            remaining -= chunk
+            // 指定目标槽并限制数量。创造模式满包时 add 也可能返回成功。
+            val inv = player.inventory
+            val slot = inv.getSlotWithRemainingSpace(stack).takeIf { it >= 0 } ?: inv.freeSlot
+            if (slot < 0) break
+            val before = inv.getItem(slot).count
+            stack.setCount(minOf(chunk, perStack - before))
+            if (stack.isEmpty) break
+            inv.add(slot, stack)
+            val delivered = inv.getItem(slot).count - before
+            if (delivered <= 0) break
+            remaining -= delivered
         }
         return remaining
     }
@@ -289,15 +308,16 @@ class TrashMenu(
 
         /** 打开垃圾桶界面。 */
         fun open(player: ServerPlayer, bin: TrashBin) {
+            if (!bin.accessibleBy(player.uuid)) return
             // 权限在**打开时**判定一次即可：菜单生命周期很短，且 clear() 里还有二次校验。
             val container = TrashContainer(
                 bin,
-                org.voidkit.core.api.VoidkitServices.permission().has(player, CLEAR_NODE),
+                bin.owner == null && org.voidkit.core.api.VoidkitServices.permission().has(player, CLEAR_NODE),
             )
             player.openMenu(
                 SimpleMenuProvider(
                     { id, inventory, _ -> TrashMenu(id, inventory, container, bin) },
-                    Text.legacy("&8垃圾桶 &7— 点击物品取回")
+                    Text.legacy(if (bin.owner == null) "&8公共回收箱 · 先到先得" else "&8个人回收箱 · 仅本人可取")
                 )
             )
         }

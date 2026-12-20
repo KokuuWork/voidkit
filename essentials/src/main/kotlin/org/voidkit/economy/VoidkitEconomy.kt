@@ -30,13 +30,9 @@ import org.voidkit.core.placeholder.PlaceholderRegistry
 class VoidkitEconomy {
 
     init {
-        // 先把实现换进去。这样即使其它插件在构造期就查询经济服务，也能拿到真实现
-        // （换了之后 VoidkitServices.economy() 才不是 UnavailableEconomy）。
-        VoidkitServices.installEconomy(EconomyStore)
-
         // %balance% 变量由本模块提供
         PlaceholderRegistry.register("balance") { ctx ->
-            ctx.player?.let { EconomyStore.plain(EconomyStore.balance(it.uuid)) }
+            ctx.player?.let { EconomyStore.plain(VoidkitServices.economy().balance(it.uuid)) }
         }
 
         PluginRegistry.register(EconomyFeature(), MODID)
@@ -51,6 +47,7 @@ class VoidkitEconomy {
                 "payEnabled" to c.payEnabled,
                 "payCooldownSeconds" to c.payCooldownSeconds,
                 "taxPercent" to c.taxPercent,
+                "sellAllSkipHotbar" to (c.sellAllSkipHotbar != false),
             )
         }
 
@@ -59,7 +56,6 @@ class VoidkitEconomy {
         // ⚠️ 用内核钩子而非加载器事件：回调顺序不由我们控制。见 PluginRegistry.onBoot。
         PluginRegistry.onBoot(MODID) {
             EconomyConfigStore.load()
-            EconomyStore.load()
             Values.load()
         }
 
