@@ -4,10 +4,10 @@
 
 | Minecraft | NeoForge | Forge | Fabric |
 |---|---|---|---|
-| 1.21.1 | 主力 `main` | 兼容维护 `mc/1.21.1-forge` | 暂停维护 `feat/fabric` |
+| 1.21.1 | 主力 `main` | 兼容维护 `mc/1.21.1-forge` | 最后维护版 `feat/fabric` |
 | 1.20.1 | 兼容维护 `mc/1.20.1` | 主力 `mc/1.20.1` | 暂无计划 |
 
-Hub 和 Fabric 保留在 [历史发布 0.1.0-beta.4](https://github.com/KokuuWork/voidkit/releases/tag/0.1.0-beta.4)。Inspector 和 Guard 独立发布，只提供 Forge 1.20.1、NeoForge 1.21.1 和 Forge 1.21.1。
+Fabric 1.21.1 随 `0.1.0-beta.5` 完成最后一次修复同步后暂停开发。Hub 也完成最后一次前端与接口收尾后暂停开发。Inspector 和 Guard 独立发布，只提供 Forge 1.20.1、NeoForge 1.21.1 和 Forge 1.21.1。
 
 **1.20.1 为什么 Forge 与 NeoForge 共用一份 jar？**
 
@@ -30,7 +30,7 @@ NeoForge 在 2023 年从 Forge 分裂，**1.20.1 时期的构建与 Forge 几乎
 | 1.21.1 NeoForge | `main` 分支的产物 |
 | 1.20.1（Forge 或 NeoForge） | `mc/1.20.1` 分支的产物 |
 | 1.21.1 Forge 52.x | `mc/1.21.1-forge` 分支的产物 |
-| 1.21.1 Fabric（需 Fabric API） | 历史版本，暂停维护 |
+| 1.21.1 Fabric（需 Fabric API） | `feat/fabric` 最后维护版 |
 
 产物文件名里带版本线与加载器，**一眼能看出属于哪条线**：
 

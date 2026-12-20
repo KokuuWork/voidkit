@@ -10,8 +10,9 @@
 | NeoForge 1.21.1 | `voidkit-0.1.0-beta.5+mc1.21.1-neoforge.zip` |
 | Forge 1.21.1 | `voidkit-0.1.0-beta.5+mc1.21.1-forge.zip` |
 | NeoForge 1.20.1 | `voidkit-0.1.0-beta.5+mc1.20.1-neoforge.zip` |
+| Fabric 1.21.1 | `voidkit-0.1.0-beta.5+mc1.21.1-fabric.zip` |
 
-Hub 与 Fabric 暂停维护，旧包保留在 [历史发布 0.1.0-beta.4](https://github.com/KokuuWork/voidkit/releases/tag/0.1.0-beta.4)。
+Fabric 1.21.1 已完成最后维护并随 beta5 发布。Hub 已完成最后一次接口与前端收尾，随后暂停开发。
 
 ## 模块与 modId
 
