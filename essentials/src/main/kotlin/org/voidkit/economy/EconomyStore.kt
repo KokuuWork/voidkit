@@ -91,9 +91,10 @@ object EconomyStore : EconomyProvider {
     }
 
     fun flush() {
+        if (!dirty) return
         val snapshot = AccountFile()
         accounts.forEach { (uuid, account) -> snapshot.accounts[uuid] = account }
-        ConfigFiles.save(FILE, snapshot)
+        if (!ConfigFiles.saveChecked(FILE, snapshot, emptyMap())) return
         dirty = false
         lastFlush = System.currentTimeMillis()
     }

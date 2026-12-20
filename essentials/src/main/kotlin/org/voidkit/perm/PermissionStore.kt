@@ -56,7 +56,10 @@ object PermissionStore {
 
     // ---------- 加载 ----------
 
-    private val gson = com.google.gson.Gson()
+    private val gson = com.google.gson.GsonBuilder().disableHtmlEscaping().create()
+    private lateinit var savedGroups: com.google.gson.JsonObject
+    private lateinit var savedSettings: com.google.gson.JsonObject
+
     private var baseline = com.google.gson.JsonObject()
     private var loadedPath: java.nio.file.Path? = null
     private var lastRecovery: String? = null
@@ -71,32 +74,32 @@ object PermissionStore {
     @Synchronized
     fun load() {
         val path = ConfigFiles.resolve(USERS_FILE)
-        val nextSettings = ConfigFiles.readExisting(SETTINGS_FILE, PermissionSettings::class.java) ?: PermissionSettings()
+        val oldSettings = ConfigFiles.readExisting(SETTINGS_FILE, PermissionSettings::class.java)
+        val nextSettings = oldSettings ?: PermissionSettings()
         nextSettings.normalize()
-        val nextGroups = ConfigFiles.readExisting(GROUPS_FILE, PermissionGroupFile::class.java)
-            ?: PermissionGroupFile().apply { groups = builtinGroups() }
+        val oldGroups = ConfigFiles.readExisting(GROUPS_FILE, PermissionGroupFile::class.java)
+        val nextGroups = oldGroups ?: PermissionGroupFile().apply { groups = builtinGroups() }
         nextGroups.normalize()
         nextGroups.groups.forEach { (name, group) ->
             group.normalize()
             if (group.name.isBlank()) group.name = name
         }
         if (usersDirty && loadedPath == path) saveUsers()
+        val missingUsers = java.nio.file.Files.notExists(path)
         val nextUsers = readUsers()
         val snapshot = gson.toJsonTree(nextUsers.users).asJsonObject
-        val now = System.currentTimeMillis()
-        nextUsers.users.values.forEach { it.pruneExpired(now) }
-        if (!ConfigFiles.exists(USERS_FILE)) {
-            check(ConfigFiles.saveChecked(USERS_FILE, nextUsers, PermComments.PERM_USERS))
-        }
+        // 三份配置都成功读取后才创建缺失文件。空组表也不补管理员或默认授权。
+        if (oldSettings == null) ConfigFiles.createMissing(SETTINGS_FILE, nextSettings, PermComments.PERM_SETTINGS)
+        if (oldGroups == null) ConfigFiles.createMissing(GROUPS_FILE, nextGroups, PermComments.PERM_GROUPS)
+        if (missingUsers) ConfigFiles.createMissing(USERS_FILE, nextUsers, PermComments.PERM_USERS)
         settings = nextSettings
         groupFile = nextGroups
         userFile = nextUsers
         baseline = snapshot
         loadedPath = path
         usersDirty = false
-        ensureBuiltins()
-        saveGroups()
-        saveSettings()
+        savedGroups = gson.toJsonTree(groupFile).asJsonObject
+        savedSettings = gson.toJsonTree(settings).asJsonObject
         VoidkitCore.LOG.info(
             "权限数据就绪：{} 个组 / {} 个玩家覆盖 / OP 绕过={}",
             groups.size,
@@ -108,18 +111,24 @@ object PermissionStore {
     private fun builtinGroups(): MutableMap<String, PermissionGroupData> = linkedMapOf(
         "default" to PermissionGroupData(
             name = "default",
-            prefix = "&7",
+            prefix = "&7[玩家]&r",
             weight = 0,
             permissions = mutableListOf(
                 "voidkit.command.spawn",
                 "voidkit.command.home",
                 "voidkit.command.tpa",
                 "voidkit.command.back",
+                "voidkit.command.warp",
+                "voidkit.command.info",
+                "voidkit.menu.use",
+                "voidkit.command.title",
+                "voidkit.economy.balance",
+                "voidkit.clearlag.trash",
             ),
         ),
         "vip" to PermissionGroupData(
             name = "vip",
-            prefix = "&6[VIP]&r",
+            prefix = "&6[会员]&r",
             weight = 10,
             permissions = mutableListOf("voidkit.homes.limit.10"),
             parents = mutableListOf("default"),
@@ -131,24 +140,6 @@ object PermissionStore {
             permissions = mutableListOf("*"),
         ),
     )
-
-    /** 保证 default / admin 这两个“系统级”组一定存在（配置被写坏时也能起来）。 */
-    private fun ensureBuiltins() {
-        if (!groups.containsKey(settings.defaultGroup)) {
-            groups[settings.defaultGroup] = PermissionGroupData(name = settings.defaultGroup, prefix = "&7")
-        }
-        if (!groups.containsKey("default")) {
-            groups["default"] = PermissionGroupData(name = "default", prefix = "&7")
-        }
-        if (!groups.containsKey("admin")) {
-            groups["admin"] = PermissionGroupData(
-                name = "admin",
-                prefix = "&c[管理]&r",
-                weight = 100,
-                permissions = mutableListOf("*"),
-            )
-        }
-    }
 
     // ---------- 查询 ----------
 
@@ -212,10 +203,34 @@ object PermissionStore {
         if (usersDirty) saveUsers()
     }
 
-    fun saveGroups() = ConfigFiles.save(GROUPS_FILE, groupFile, PermComments.PERM_GROUPS)
+    fun saveGroups() {
+        check(persistGroups()) { "groups.json 写入失败" }
+    }
 
-    internal fun persistGroups(): Boolean =
-        ConfigFiles.saveChecked(GROUPS_FILE, groupFile, PermComments.PERM_GROUPS)
+    internal fun persistGroups(): Boolean {
+        val next = gson.toJsonTree(groupFile).asJsonObject
+        if (next == savedGroups) return true
+        if (!persistConfig(GROUPS_FILE, savedGroups, next, PermissionGroupFile::class.java)) return false
+        savedGroups = next
+        return true
+    }
+
+    private fun <T : Any> persistConfig(file: String, before: com.google.gson.JsonObject,
+                                        next: com.google.gson.JsonObject, type: Class<T>): Boolean =
+        runCatching {
+            val text = java.nio.file.Files.readString(ConfigFiles.resolve(file))
+            val disk = requireNotNull(ConfigFiles.readExisting(file, type))
+            if (disk is PermissionGroupFile) {
+                disk.normalize()
+                disk.groups.forEach { (name, group) ->
+                    group.normalize()
+                    if (group.name.isBlank()) group.name = name
+                }
+            }
+            if (disk is PermissionSettings) disk.normalize()
+            check(gson.toJsonTree(disk) == before) { "$file 已在外部修改，请先重载" }
+            PermissionJson.update(file, text, before, next)
+        }.onFailure { VoidkitCore.LOG.error("保存权限配置失败：{}", file, it) }.isSuccess
 
     @Synchronized
     fun saveUsers() {
@@ -229,8 +244,9 @@ object PermissionStore {
             val merged = if (disk == baseline) memory else mergeUsers(baseline, memory, disk)
             val next = if (merged === memory) userFile else
                 gson.fromJson(com.google.gson.JsonObject().apply { add("users", merged) }, PermissionUserFile::class.java)
-            check(original == java.nio.file.Files.readString(path)) { "users.json 正在被外部修改" }
-            check(ConfigFiles.saveChecked(USERS_FILE, next, PermComments.PERM_USERS)) { "users.json 写入失败" }
+            PermissionJson.update(USERS_FILE, original,
+                com.google.gson.JsonObject().apply { add("users", disk) },
+                com.google.gson.JsonObject().apply { add("users", merged) })
             if (memory != merged) userFile = next
             baseline = merged
             usersDirty = false
@@ -257,11 +273,16 @@ object PermissionStore {
         }
     }
 
-    fun saveSettings() = ConfigFiles.save(SETTINGS_FILE, settings, PermComments.PERM_SETTINGS)
+    fun saveSettings() {
+        val next = gson.toJsonTree(settings).asJsonObject
+        if (next == savedSettings) return
+        check(persistConfig(SETTINGS_FILE, savedSettings, next, PermissionSettings::class.java))
+        savedSettings = next
+    }
 
     fun saveAll() {
+        if (usersDirty || gson.toJsonTree(users) != baseline) saveUsers()
         saveGroups()
-        saveUsers()
         saveSettings()
     }
 }

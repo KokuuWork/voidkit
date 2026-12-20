@@ -105,9 +105,10 @@ class VoidkitCore {
                 //    插件要靠这份留存把自己的初版配置从旧值生成出来（见 LegacyConfig）。
                 LegacyConfig.capture()
 
-                val next = ConfigFiles.readExisting(CORE_FILE, VoidkitConfig::class.java) ?: VoidkitConfig()
+                val existing = ConfigFiles.readExisting(CORE_FILE, VoidkitConfig::class.java)
+                val next = existing ?: VoidkitConfig()
                 next.normalize()
-                if (!writeConfig(next)) return false
+                if (existing == null) ConfigFiles.createMissing(CORE_FILE, next, ConfigComments.CORE)
                 config = next
                 // 语言要在任何消息产生之前定下来
                 VoidkitLang.setLocale(config.language)
