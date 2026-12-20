@@ -215,7 +215,9 @@ object PermissionManager : PermissionProvider {
  * 规则：
  *  - 节点可带 `-` 否定前缀，匹配前先剥掉（否定语义由调用方处理）；
  *  - `*` 匹配一切；`a.b.*` 匹配 `a.b.c` 但不匹配 `a.bc` 或 `a.b`；
- *  - 精确相等直接命中；裸前缀（`a.b`）命中 `a.b.c` 这类后代节点。
+ *  - Voidkit 内置权限按完整节点授权。扩大授权范围要显式使用通配符。
+ *  - 保留旧版否定规则的覆盖范围，避免升级后意外开放被限制的功能。
+ *  - 其他命名空间仍按原有前缀规则匹配。
  */
 internal fun matchesPermissionNode(pattern: String, node: String, wildcardEnabled: Boolean): Boolean {
     val clean = pattern.removePrefix("-")
@@ -225,7 +227,8 @@ internal fun matchesPermissionNode(pattern: String, node: String, wildcardEnable
         clean == "*" -> true
         clean == node -> true
         clean.endsWith(".*") -> node.startsWith(clean.dropLast(1))
-        // 也支持不带 .* 的裸前缀写法：voidkit.home 命中 voidkit.home.set
+        // 查询、回滚、清库等节点即使有相同前缀，也必须分别授权。
+        !pattern.startsWith("-") && (clean == "voidkit" || clean.startsWith("voidkit.")) -> false
         node.startsWith("$clean.") -> true
         else -> false
     }

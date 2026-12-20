@@ -22,7 +22,7 @@
 /inspect lookup world:minecraft:overworld x:0 y:64 z:0 r:10 --text
 ```
 
-过滤器包括 `a:place`、`a:break`、`a:put`、`a:take`、`a:before` 和 `a:after`。物品和方块使用注册 ID。未知参数会报错。权限分为 `voidkit.inspector`、`voidkit.inspector.rollback` 和 `voidkit.inspector.purge`，请把写入与清理权限单独分配。
+过滤器包括 `a:place`、`a:break`、`a:put`、`a:take`、`a:before` 和 `a:after`。物品和方块使用注册 ID。未知参数会报错。权限分为 `voidkit.inspector`、`voidkit.inspector.rollback` 和 `voidkit.inspector.purge`，所有子命令都需要基础节点 `voidkit.inspector`。预览和回滚另需 `voidkit.inspector.rollback`，清理另需 `voidkit.inspector.purge`。使用内置权限时请升级至主套件 0.1.0-beta.6，逐项复核授权。
 
 ## 模组物品如何记录
 

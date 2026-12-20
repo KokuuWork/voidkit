@@ -14,7 +14,7 @@ object PermComments {
             "关掉后 OP 也得靠权限节点说话，适合把管理权完全交给权限系统。",
         "defaultValue" to "谁都没命中时的默认结果。\n" +
             "⚠️ 一般保持 false。设成 true 等于人人都有权限（除非显式用 -节点 否定）。",
-        "wildcardEnabled" to "是否启用通配：星号命中一切，voidkit.home.星号 命中 voidkit.home.set 这类前缀匹配。",
+        "wildcardEnabled" to "启用通配时，* 匹配全部，voidkit.home.* 匹配子节点。Voidkit 普通授权只匹配完整节点，旧的否定前缀仍限制子节点。",
         "prefixFromHighestWeight" to "聊天与 TAB 的前缀取哪个组：\n" +
             "  true  = 权重最高的那个组（附加组也可能顶掉主组的前缀）\n" +
             "  false = 始终用主组",
@@ -34,7 +34,7 @@ object PermComments {
             "  voidkit.command.fly     精确匹配\n" +
             "  voidkit.home.星号        前缀通配\n" +
             "  星号                       一切权限\n" +
-            "  -voidkit.command.fly    否定：明确禁止，优先级高于同组里的肯定",
+            "  -voidkit.command.fly    否定。组内有多条匹配时，最后一条生效",
         "groups.default" to "默认组：所有新玩家的起点。",
         "groups.vip" to "示例 VIP 组：通过 parents 继承 default，再多给一点配额。",
         "groups.admin" to "示例管理员组：用星号拿到全部权限。",
@@ -45,7 +45,7 @@ object PermComments {
             "\n" +
             "  name             最近一次看到的玩家名（只为了方便人工查看）\n" +
             "  group            主组\n" +
-            "  groups           附加组，可以有多个，权限取并集\n" +
+            "  groups           附加组，可以有多个，按组权重判定权限\n" +
             "  permissions      玩家专属节点，支持 - 否定，**优先级高于任何组**\n" +
             "  tempPermissions  临时权限，到期自动失效（until 是毫秒时间戳，0 = 永久）\n" +
             "\n" +

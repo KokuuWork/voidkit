@@ -8,6 +8,10 @@
 | **部分管理命令** | `voidkit.admin` 或命令自己的节点，任一命中即放行 | 关闭 | `/setwarp` `/setspawn` `/tphere` |
 | **专用权限** | 直接检查指定节点，仍要满足父命令要求 | 关闭 | `/eco` `/announce` `/vperf` |
 
+**权限升级提醒**　0.1.0-beta.6 修复了普通授权可能连带开放子节点的问题。使用内置权限的服务器请更新 `voidkit_essentials` 和同版主套件。升级后用非 OP 账号核对 `/perm check voidkit.inspector.rollback` 和 `/perm check voidkit.inspector.purge`。只负责查询的账号应显示无权限。检查组继承、临时权限和显式通配，避免给查询人员授权 `*` 或整个模块。
+
+从 0.1.0-beta.6 开始，内置权限系统对 `voidkit` 和 `voidkit.` 开头的普通授权只匹配完整节点。旧配置依赖父节点授权时，请逐项补齐实际需要的子节点。开启通配时，`*` 匹配全部权限，`voidkit.home.*` 匹配该前缀的子节点，不包含父节点本身。为防止升级意外放行，旧否定前缀仍拦截其子节点。其他命名空间保留原有前缀规则。关闭通配时只匹配完整节点。
+
 ## 公开节点：默认开、可关闭
 
 「公开节点」是为「装上就能用」准备的：像 `/warp` `/spawn` 这种玩家日常命令，
@@ -116,6 +120,8 @@
 
 ### 独立模块
 
+使用 `/inspect` 下的回滚和清理命令还需 `voidkit.inspector`。使用 `/guard key` 和 `/guard fence import` 还需 `voidkit.guard`。
+
 反作弊与审计的命令**全部是管理命令**（没有面向玩家的命令），且**刻意不并入
 `voidkit.admin`** —— 这类权限敏感，应该单独授予，而不是「给了管理总权限就顺带拿到
 封禁 / 密钥轮换 / 回滚世界」。
@@ -124,8 +130,8 @@
 |---|---|---|
 | `voidkit.guard` | `/guard status\|mode\|reload\|whitelist`、`/guard fence export`、`/gscan` `/greport` | [反作弊](../anticheat/) |
 | `voidkit.guard.ban` | `/gban` `/gunban` `/gbanlist` `/gcheck` | 反作弊 |
-| `voidkit.guard.screen` | `/gscreen` `/greports` | 反作弊 |
-| `voidkit.guard.key` | `/guard key rotate\|export`（🚨 **不可逆**：旧客户端立即全失效） | 反作弊 |
+| `voidkit.guard.screen` | `/gscreen <玩家> [原因]` `/greports <玩家> [页码]` | 反作弊 |
+| `voidkit.guard.key` | `/guard key rotate\|export`。仅 `rotate` 轮换密钥，可能导致旧客户端无法通过验证。`export` 导出公钥 | 反作弊 |
 | `voidkit.guard.fence` | `/guard fence import` | 反作弊 |
 | `voidkit.inspector` | `/inspect` `/inspect here\|lookup\|page\|chain\|status`（**只读**） | [审计](../audit/) |
 | `voidkit.inspector.rollback` | `/inspect preview` 预览，`/inspect rollback` 执行时修改世界 | 审计 |

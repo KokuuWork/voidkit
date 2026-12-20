@@ -118,6 +118,9 @@ export default defineUserConfig({
           children: ['/panel/README.md'],
         },
       ],
+      '/release/': [
+        { text: '发布说明', children: ['/release/mcmod-publish.md'] },
+      ],
       '/dev/': [
         {
           text: '开发',

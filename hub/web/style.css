@@ -188,7 +188,7 @@ textarea.textarea { min-height: 92px; resize: vertical; font-family: var(--font-
 
 .side {
   display: flex; flex-direction: column; gap: 14px;
-  width: 220px; flex: 0 0 220px; height: 100vh; position: sticky; top: 0;
+  width: 220px; flex: 0 0 220px; height: 100vh; overflow-y: auto; position: sticky; top: 0;
   padding: 16px 14px;
   background: var(--card);
   border-right: 1px solid var(--border);
@@ -743,9 +743,15 @@ tr.click:hover { background: var(--accent-soft); }
 @media (max-width: 800px) {
   #app { flex-direction: column; }
   .side { width: 100%; flex: 0 0 auto; height: auto; position: static; border-right: 0; border-bottom: 1px solid var(--border); }
-  nav { flex-direction: row; overflow-x: auto; }
+  .side { min-width: 0; gap: 10px; padding: 12px 16px; }
+  nav { flex-direction: row; overflow-x: auto; gap: 6px; padding-bottom: 5px; }
+  .nav-group { display: none; }
+  nav button { flex: 0 0 auto; }
+  .head-actions, .toolbar { flex-wrap: wrap; max-width: 100%; }
+  .main, .head, .foot { min-width: 0; max-width: 100%; }
+  .foot span { overflow-wrap: anywhere; }
   nav button { white-space: nowrap; }
-  .foot { flex-direction: row; flex-wrap: wrap; }
+  .foot { align-items: center; flex-direction: row; flex-wrap: wrap; }
   .foot .btn { width: auto; }
   .main { padding: 18px 16px 36px; }
   .head { flex-direction: column; align-items: flex-start; }

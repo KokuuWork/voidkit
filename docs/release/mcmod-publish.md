@@ -1,6 +1,8 @@
-# Voidkit 0.1.0-beta.5 发布说明
+# Voidkit 0.1.0-beta.6 发布说明
 
 本版本完成了一轮跨版本缺陷修复和实际起服验证。当前主要维护目标是 Forge 1.20.1 与 NeoForge 1.21.1，同时保留 Forge 1.21.1 和 NeoForge 1.20.1 的兼容包。
+
+**权限升级提醒**　0.1.0-beta.6 修复了普通授权可能连带开放子节点的问题。使用内置权限的服务器请更新 `voidkit_essentials` 和同版主套件。升级后用非 OP 账号核对 `/perm check voidkit.inspector.rollback` 和 `/perm check voidkit.inspector.purge`。只负责查询的账号应显示无权限。检查组继承、临时权限和显式通配，避免给查询人员授权 `*` 或整个模块。
 
 这是测试版。升级前请停服并备份世界、整个 `voidkit/` 目录、旧模组和配置文件。先在副本中检查玩家余额、权限、位置、物品和审计记录。
 
@@ -8,11 +10,11 @@
 
 | 服务端 | Java | 下载 |
 |---|---:|---|
-| Forge 1.20.1 | 17 | [voidkit-0.1.0-beta.5+mc1.20.1-forge.zip](https://github.com/KokuuWork/voidkit/releases/download/0.1.0-beta.5/voidkit-0.1.0-beta.5%2Bmc1.20.1-forge.zip) |
-| NeoForge 1.20.1 | 17 | [voidkit-0.1.0-beta.5+mc1.20.1-neoforge.zip](https://github.com/KokuuWork/voidkit/releases/download/0.1.0-beta.5/voidkit-0.1.0-beta.5%2Bmc1.20.1-neoforge.zip) |
-| Forge 1.21.1 | 21 | [voidkit-0.1.0-beta.5+mc1.21.1-forge.zip](https://github.com/KokuuWork/voidkit/releases/download/0.1.0-beta.5/voidkit-0.1.0-beta.5%2Bmc1.21.1-forge.zip) |
-| NeoForge 1.21.1 | 21 | [voidkit-0.1.0-beta.5+mc1.21.1-neoforge.zip](https://github.com/KokuuWork/voidkit/releases/download/0.1.0-beta.5/voidkit-0.1.0-beta.5%2Bmc1.21.1-neoforge.zip) |
-| Fabric 1.21.1 | 21 | [voidkit-0.1.0-beta.5+mc1.21.1-fabric.zip](https://github.com/KokuuWork/voidkit/releases/download/0.1.0-beta.5/voidkit-0.1.0-beta.5%2Bmc1.21.1-fabric.zip) |
+| Forge 1.20.1 | 17 | [voidkit-0.1.0-beta.6+mc1.20.1-forge.zip](https://github.com/KokuuWork/voidkit/releases/download/0.1.0-beta.6/voidkit-0.1.0-beta.6%2Bmc1.20.1-forge.zip) |
+| NeoForge 1.20.1 | 17 | [voidkit-0.1.0-beta.6+mc1.20.1-neoforge.zip](https://github.com/KokuuWork/voidkit/releases/download/0.1.0-beta.6/voidkit-0.1.0-beta.6%2Bmc1.20.1-neoforge.zip) |
+| Forge 1.21.1 | 21 | [voidkit-0.1.0-beta.6+mc1.21.1-forge.zip](https://github.com/KokuuWork/voidkit/releases/download/0.1.0-beta.6/voidkit-0.1.0-beta.6%2Bmc1.21.1-forge.zip) |
+| NeoForge 1.21.1 | 21 | [voidkit-0.1.0-beta.6+mc1.21.1-neoforge.zip](https://github.com/KokuuWork/voidkit/releases/download/0.1.0-beta.6/voidkit-0.1.0-beta.6%2Bmc1.21.1-neoforge.zip) |
+| Fabric 1.21.1 | 21 | [voidkit-0.1.0-beta.6+mc1.21.1-fabric.zip](https://github.com/KokuuWork/voidkit/releases/download/0.1.0-beta.6/voidkit-0.1.0-beta.6%2Bmc1.21.1-fabric.zip) |
 
 Fabric 1.21.1 已完成最后一次修复同步和构建验证，需要 Fabric API。该版本发布后暂停继续开发。Fabric 1.20.1 暂不维护。
 

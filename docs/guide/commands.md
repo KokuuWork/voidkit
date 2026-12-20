@@ -92,8 +92,6 @@
 
 ### 信息查询
 
-自行打开菜单需要 `voidkit.menu.use`。管理子命令接受 `voidkit.menu` 或 `voidkit.admin`，即使使用节点被拒绝也能管理。
-
 | 命令 | 说明 | 节点 | 默认 |
 |---|---|---|---|
 | `/who` | 在线列表 | `voidkit.command.info` | 🟢 |
@@ -120,6 +118,8 @@
 > 想主动让出某条，见 [`essentials/commands.json`](./config.md#essentials-config-json)。
 
 ## display（展示 / 公告 / 菜单）
+
+自行打开菜单需要 `voidkit.menu.use`。管理子命令接受 `voidkit.menu` 或 `voidkit.admin`，即使使用节点被拒绝也能管理。
 
 | 命令 | 说明 | 节点 | 默认 |
 |---|---|---|---|
@@ -167,7 +167,7 @@
 | `/balance`(`/bal`) [玩家] | 查余额，指定目标另需 `voidkit.economy.balance.others` | `voidkit.economy.balance` | 🟢 |
 | `/baltop` | 财富排行 | 同上 | 🟢 |
 | `/pay <玩家> <金额>` | 转账 | `voidkit.economy.pay` | 🟢 |
-| `/worth [数量]` `/value <ID>` | 主手估价 / 按 ID 查表 | `voidkit.economy.value` | 🟢 |
+| `/worth [数量]` `/value <ID>` | 主手估价 / 按 ID 查表，含命名空间时用 `/value "minecraft:diamond"` | `voidkit.economy.value` | 🟢 |
 | `/sell`（`/sell hand` `/sell all`） | 特殊物品禁售，批量出售默认跳过快捷栏 | `voidkit.economy.sell` | 🟢 |
 | `/shop` | 打开商店 | `voidkit.economy.shop` | 🟢 |
 | `/eco give\|take\|set <玩家> <金额>` | 管理端增减 | `voidkit.economy.admin` | 🔴 |

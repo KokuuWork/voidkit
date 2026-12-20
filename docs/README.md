@@ -17,8 +17,8 @@ footer: MIT Licensed · 文档站由 VuePress 构建并部署于 GitHub Pages
 
 <div class="vk-intro">
   <strong>优先维护 Forge 1.20.1 与 NeoForge 1.21.1。</strong> 在游戏内管理权限、传送、经济与物品，按需安装操作审计与反作弊。
-  <div class="sub">0.1.0-beta.5 为预发布版。升级前请备份世界和数据目录，先在副本上验证。</div>
-  <div class="sub">Fabric 1.21.1 已随 beta5 完成最后维护。Hub 也完成最后一次前端与接口收尾，二者随后暂停开发。</div>
+  <div class="sub">0.1.0-beta.6 为预发布版。升级前请备份世界和数据目录，先在副本上验证。</div>
+  <div class="sub">Fabric 1.21.1 已随 beta.6 完成最后维护。Hub 也完成最后一次前端与接口收尾，二者随后暂停开发。</div>
 </div>
 
 <div class="vk-features">
@@ -51,7 +51,7 @@ footer: MIT Licensed · 文档站由 VuePress 构建并部署于 GitHub Pages
     <li>
       <h3>安装</h3>
       <p>把 jar 丢进服务端 <code>mods/</code>。最少只需 <code>voidkit_core</code>，其余按需。</p>
-      <code>voidkit_core-0.1.0-beta.5+mc1.21.1-neoforge.jar</code>
+      <code>voidkit_core-0.1.0-beta.6+mc1.21.1-neoforge.jar</code>
     </li>
     <li>
       <h3>配置</h3>

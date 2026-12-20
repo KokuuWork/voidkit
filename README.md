@@ -6,7 +6,7 @@
 
 **在 Forge 和 NeoForge 整合包里管理玩家、权限、经济与世界。**
 
-[下载预发布版](https://github.com/KokuuWork/voidkit/releases/tag/0.1.0-beta.5) · [安装与升级](https://kokuuwork.github.io/voidkit/guide/install.html) · [命令速查](https://kokuuwork.github.io/voidkit/guide/commands.html) · [权限节点](https://kokuuwork.github.io/voidkit/guide/permissions.html) · [报告问题](https://github.com/KokuuWork/voidkit/issues)
+[下载预发布版](https://github.com/KokuuWork/voidkit/releases/tag/0.1.0-beta.6) · [安装与升级](https://kokuuwork.github.io/voidkit/guide/install.html) · [命令速查](https://kokuuwork.github.io/voidkit/guide/commands.html) · [权限节点](https://kokuuwork.github.io/voidkit/guide/permissions.html) · [报告问题](https://github.com/KokuuWork/voidkit/issues)
 
 </div>
 
@@ -14,15 +14,17 @@
 
 | 服务端 | Java | 本次整包 | 源码 |
 |---|---|---|---|
-| **Forge 1.20.1** | 17 | [下载 Forge 版](https://github.com/KokuuWork/voidkit/releases/download/0.1.0-beta.5/voidkit-0.1.0-beta.5%2Bmc1.20.1-forge.zip) | `mc/1.20.1` |
-| **NeoForge 1.21.1** | 21 | [下载 NeoForge 版](https://github.com/KokuuWork/voidkit/releases/download/0.1.0-beta.5/voidkit-0.1.0-beta.5%2Bmc1.21.1-neoforge.zip) | `main` |
-| Forge 1.21.1 | 21 | [下载 Forge 版](https://github.com/KokuuWork/voidkit/releases/download/0.1.0-beta.5/voidkit-0.1.0-beta.5%2Bmc1.21.1-forge.zip) | `mc/1.21.1-forge` |
-| Fabric 1.21.1 | 21 | [下载 Fabric 版](https://github.com/KokuuWork/voidkit/releases/download/0.1.0-beta.5/voidkit-0.1.0-beta.5%2Bmc1.21.1-fabric.zip) | `feat/fabric` |
-| NeoForge 1.20.1 | 17 | [下载 NeoForge 版](https://github.com/KokuuWork/voidkit/releases/download/0.1.0-beta.5/voidkit-0.1.0-beta.5%2Bmc1.20.1-neoforge.zip) | `mc/1.20.1` |
+| **Forge 1.20.1** | 17 | [下载 Forge 版](https://github.com/KokuuWork/voidkit/releases/download/0.1.0-beta.6/voidkit-0.1.0-beta.6%2Bmc1.20.1-forge.zip) | `mc/1.20.1` |
+| **NeoForge 1.21.1** | 21 | [下载 NeoForge 版](https://github.com/KokuuWork/voidkit/releases/download/0.1.0-beta.6/voidkit-0.1.0-beta.6%2Bmc1.21.1-neoforge.zip) | `main` |
+| Forge 1.21.1 | 21 | [下载 Forge 版](https://github.com/KokuuWork/voidkit/releases/download/0.1.0-beta.6/voidkit-0.1.0-beta.6%2Bmc1.21.1-forge.zip) | `mc/1.21.1-forge` |
+| Fabric 1.21.1 | 21 | [下载 Fabric 版](https://github.com/KokuuWork/voidkit/releases/download/0.1.0-beta.6/voidkit-0.1.0-beta.6%2Bmc1.21.1-fabric.zip) | `feat/fabric` |
+| NeoForge 1.20.1 | 17 | [下载 NeoForge 版](https://github.com/KokuuWork/voidkit/releases/download/0.1.0-beta.6/voidkit-0.1.0-beta.6%2Bmc1.20.1-neoforge.zip) | `mc/1.20.1` |
 
-**测试版 0.1.0-beta.5**。升级前先停服，备份世界、整个 `voidkit/`、旧模组和配置。先在副本上检查余额、权限、位置与审计历史。回退时恢复同一时间点的完整备份。
+**测试版 0.1.0-beta.6**。升级前先停服，备份世界、整个 `voidkit/`、旧模组和配置。先在副本上检查余额、权限、位置与审计历史。回退时恢复同一时间点的完整备份。
 
-**Hub 与 Fabric 已完成最后维护并暂停开发**。Fabric 1.21.1 会随本次 beta5 发布，旧 Hub 说明和历史版本继续保留。没有自动卸载或改写旧数据的步骤。
+**权限升级提醒**　0.1.0-beta.6 修复了普通授权可能连带开放子节点的问题。使用内置权限的服务器请更新 `voidkit_essentials` 和同版主套件。升级后用非 OP 账号核对 `/perm check voidkit.inspector.rollback` 和 `/perm check voidkit.inspector.purge`。只负责查询的账号应显示无权限。检查组继承、临时权限和显式通配，避免给查询人员授权 `*` 或整个模块。
+
+**Hub 与 Fabric 暂停开发。** 本版包含 Fabric 权限补丁和 Hub 最终维护包。
 
 ## 三步开服
 
