@@ -65,7 +65,7 @@
 ## 主要特性
 
 - **零配置开箱即用** —— 装上就能用，常用命令、公告、菜单、记分牌都是智能默认值
-- **玩家向权限默认开放** —— `/home` `/tpa` `/warp` `/back` `/menu` `/title` 等无需任何权限节点
+- **玩家向权限默认开放** —— `/home` `/tpa` `/warp` `/back` `/menu` `/vtitle` 等无需任何权限节点
 - **聊天模板不受玩家权限门控** —— 默认模板一定会被解析，不会出现「聊天全是变量」
 - **MOTD / TAB / 记分牌 / 聊天 `&` 颜色 / `%变量%` 全部按服主模板渲染**
 - **/vk reload 真的重读配置** —— 显示「重载了」，配置真的重读，且不会冲掉内存里没落盘的数据
@@ -79,9 +79,9 @@
 | `/sethome` `/home` `/tpa` `/tpaccept` | 家 · 玩家互传 |
 | `/warp` `/warps` `/setwarp` | 公共传送点 |
 | `/fly` `/god` `/heal` `/feed` `/vanish` | 管理工具 |
-| `/clearlag` `/trash` `/perf` | 清扫 · 垃圾桶 · 性能 |
+| `/clearlag` `/trash` `/vperf` | 清扫 · 垃圾桶 · 性能 |
 | `/announce` `/menu` | 公告 · 菜单 |
-| `/perm` `/title` | 权限 · 称号 |
+| `/perm` `/vtitle` | 权限 · 称号 |
 | `/balance` `/pay` `/baltop` `/sell` `/shop` | 经济 |
 
 完整命令与权限见文档站：

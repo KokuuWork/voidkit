@@ -21,7 +21,6 @@ import org.voidkit.core.api.VoidkitServer
 import org.voidkit.core.api.VoidkitServices
 import org.voidkit.core.util.Msg
 import java.util.UUID
-import java.util.concurrent.ConcurrentHashMap
 
 /**
  * 经济功能：命令 + `%balance%` 变量 + 管理 API。
@@ -39,32 +38,32 @@ class EconomyFeature : Feature() {
 
     override val defaultEnabled: Boolean = true
 
-    /** 上次转账时间，用于冷却。 */
-    private val lastPay = ConcurrentHashMap<String, Long>()
+    private val payCooldowns = PayCooldowns()
 
     // ---------- 生命周期 ----------
 
-    /**
-     * 玩家退出时清掉他的转账冷却记录。
-     *
-     * 这个表是按 UUID 存的 —— 不清的话每来过一个玩家就留一条，长期运行的服会
-     * 悄悄涨到几万条。冷却本来就是会话级的，退出即失效合情合理。
-     */
-    override fun onPlayerQuit(e: org.voidkit.core.api.events.VPlayerQuit) {
-        lastPay.remove(e.player.uuid.toString())
+    override fun onPlayerJoin(e: org.voidkit.core.api.events.VPlayerJoin) = EconomyStore.join(e.player)
+
+    override fun onServerStart(server: MinecraftServer) {
+        server.playerList.players.forEach(EconomyStore::join)
     }
 
-    override fun onSecond(server: MinecraftServer) = EconomyStore.flushIfDirty()
+    override fun onSecond(server: MinecraftServer) {
+        payCooldowns.expire(System.currentTimeMillis())
+        EconomyStore.flushIfDirty()
+    }
+
+    override fun onServerAboutToStart(server: MinecraftServer) {
+        EconomyStore.load()
+        VoidkitServices.installEconomy(EconomyStore)
+    }
 
     override fun onServerStop(server: MinecraftServer) {
-        // 关服必须强写一次 —— 否则最后 30 秒的交易会丢
-        EconomyStore.flush()
-        lastPay.clear()
-    }
-
-    override fun onReload(server: MinecraftServer) {
-        EconomyConfigStore.load()
-        Values.load()
+        if (VoidkitServices.economy() === EconomyStore) {
+            VoidkitServices.installEconomy(org.voidkit.core.api.UnavailableEconomy)
+            payCooldowns.clear()
+            EconomyStore.flush()
+        }
     }
 
     // ---------- 命令 ----------
@@ -89,12 +88,13 @@ class EconomyFeature : Feature() {
                     .executes { showBalance(it.source, EntityArgument.getPlayer(it, "target")) }
             )
 
-        dispatcher.register(balance)
+        val balanceNode = dispatcher.register(balance)
         // /bal 是所有人的习惯叫法，注册成别名而不是独立实现
         dispatcher.register(
             Commands.literal("bal")
                 .requires { VoidkitServices.permission().has(it, "voidkit.economy.balance") }
-                .redirect(balance.build())
+                .executes { showBalance(it.source, it.source.playerOrException) }
+                .redirect(balanceNode)
         )
 
         dispatcher.register(
@@ -141,11 +141,14 @@ class EconomyFeature : Feature() {
             Commands.literal("worth")
                 .requires { VoidkitServices.permission().has(it, "voidkit.economy.value") }
                 .executes { showWorth(it.source.playerOrException) }
+                .then(Commands.argument("count", IntegerArgumentType.integer(1))
+                    .executes { showWorth(it.source.playerOrException, IntegerArgumentType.getInteger(it, "count")) })
         )
 
         dispatcher.register(
             Commands.literal("sell")
                 .requires { VoidkitServices.permission().has(it, "voidkit.economy.sell") }
+                .executes { sellHand(it.source.playerOrException) }
                 .then(
                     Commands.literal("hand")
                         .executes { sellHand(it.source.playerOrException) }
@@ -205,7 +208,8 @@ class EconomyFeature : Feature() {
         return 1
     }
 
-    private fun pay(from: ServerPlayer, to: ServerPlayer, amount: Double): Int {
+    private fun pay(from: ServerPlayer, to: ServerPlayer, raw: Double): Int {
+        val amount = EconomyStore.round(raw)
         val cfg = EconomyConfigStore.config
         if (!cfg.payEnabled) {
             Msg.err(from, "服务器已关闭转账功能")
@@ -222,16 +226,14 @@ class EconomyFeature : Feature() {
 
         val cooldown = cfg.payCooldownSeconds
         if (cooldown > 0) {
-            val now = System.currentTimeMillis()
-            val last = lastPay[from.uuid.toString()] ?: 0L
-            val wait = cooldown * 1000L - (now - last)
+            val wait = payCooldowns.remainingSeconds(from.uuid, System.currentTimeMillis())
             if (wait > 0) {
-                Msg.err(from, "转账太快了，请等 ${(wait / 1000) + 1} 秒")
+                Msg.err(from, "转账太快了，请等 $wait 秒")
                 return 0
             }
         }
 
-        val tax = EconomyStore.round(amount * cfg.taxPercent / 100.0)
+        val tax = Money.tax(amount, cfg.taxPercent)
         val total = EconomyStore.round(amount + tax)
         if (!EconomyStore.has(from, total)) {
             Msg.err(
@@ -243,10 +245,10 @@ class EconomyFeature : Feature() {
         }
 
         if (!EconomyStore.transfer(from, to, amount)) {
-            Msg.err(from, "转账失败，请稍后再试")
+            Msg.err(from, "转账失败，请检查对方的余额上限")
             return 0
         }
-        lastPay[from.uuid.toString()] = System.currentTimeMillis()
+        payCooldowns.record(from.uuid, cooldown, System.currentTimeMillis())
 
         if (tax > 0) {
             Msg.ok(from, "已向 ${to.gameProfile.name} 转账 ${EconomyStore.format(amount)}（手续费 ${EconomyStore.format(tax)}）")
@@ -258,9 +260,16 @@ class EconomyFeature : Feature() {
     }
 
     private fun adjust(source: CommandSourceStack, target: ServerPlayer, amount: Double, action: String): Int {
+        if (!amount.isFinite() || (action == ACT_SET && amount > EconomyConfigStore.config.maxBalance)) {
+            Msg.err(source, "金额无效或超出上限")
+            return 0
+        }
         val before = EconomyStore.balance(target.uuid)
         when (action) {
-            ACT_GIVE -> EconomyStore.deposit(target, amount, "admin-give")
+            ACT_GIVE -> if (!EconomyStore.credit(target, amount)) {
+                Msg.err(source, "金额无效或超过余额上限")
+                return 0
+            }
             ACT_TAKE -> {
                 val left = EconomyStore.withdraw(target, amount, "admin-take")
                 if (left < 0) {
@@ -278,6 +287,10 @@ class EconomyFeature : Feature() {
 
     private fun top(source: CommandSourceStack, page: Int): Int {
         val perPage = 10
+        if (page > Int.MAX_VALUE / perPage) {
+            Msg.err(source, "没有第 $page 页的数据")
+            return 0
+        }
         val all = EconomyStore.top(page * perPage)
         val from = (page - 1) * perPage
         if (all.size <= from) {
@@ -303,7 +316,7 @@ class EconomyFeature : Feature() {
         return 1
     }
 
-    private fun showWorth(player: ServerPlayer): Int {
+    private fun showWorth(player: ServerPlayer, count: Int? = null): Int {
         val stack = player.mainHandItem
         if (stack.isEmpty) {
             Msg.err(player, "你手上没有物品")
@@ -314,8 +327,9 @@ class EconomyFeature : Feature() {
             Msg.err(player, "「${stack.hoverName.string}」没有价值")
             return 0
         }
-        val total = EconomyStore.round(unit * stack.count)
-        Msg.ok(player, "「${stack.hoverName.string}」单价 ${EconomyStore.format(unit)}，这一叠共 ${EconomyStore.format(total)}")
+        val size = count ?: stack.count
+        val total = EconomyStore.round(unit * size)
+        Msg.ok(player, "「${stack.hoverName.string}」单价 ${EconomyStore.format(unit)}，共 $size 件，合计 ${EconomyStore.format(total)}")
         return 1
     }
 
@@ -325,13 +339,20 @@ class EconomyFeature : Feature() {
             Msg.err(player, "你手上没有物品")
             return 0
         }
+        if (!SaleGuard.allows(stack)) {
+            Msg.err(player, "为保护装备、容器及特殊物品，此物品不可出售")
+            return 0
+        }
         val unit = Values.valueOf(stack)
         if (unit <= 0) {
             Msg.err(player, "「${stack.hoverName.string}」没有价值，卖不掉")
             return 0
         }
         val total = EconomyStore.round(unit * stack.count)
-        EconomyStore.deposit(player, total, "sell")
+        if (!EconomyStore.credit(player, total)) {
+            Msg.err(player, "超过余额上限，未出售物品")
+            return 0
+        }
         player.setItemInHand(InteractionHand.MAIN_HAND, ItemStack.EMPTY)
         Msg.ok(player, "卖出「${stack.hoverName.string}」×${stack.count}，收入 ${EconomyStore.format(total)}")
         return 1
@@ -340,24 +361,29 @@ class EconomyFeature : Feature() {
     private fun sellAll(player: ServerPlayer): Int {
         val items = player.inventory.items
         var total = 0.0
-        var types = 0
+        val slots = mutableListOf<Int>()
+        val skipHotbar = EconomyConfigStore.config.sellAllSkipHotbar != false
         for (i in items.indices) {
+            if (skipHotbar && i < 9) continue
             val stack = items[i]
-            if (stack.isEmpty) continue
+            if (stack.isEmpty || !SaleGuard.allows(stack)) continue
             val unit = Values.valueOf(stack)
             // 只卖有价的：none 兜底时未列出的物品单价为 0，天然被排除
             if (unit <= 0) continue
             total += unit * stack.count
-            types++
-            player.inventory.setItem(i, ItemStack.EMPTY)
+            slots += i
         }
-        if (types == 0) {
+        if (slots.isEmpty()) {
             Msg.err(player, "背包里没有可出售的物品")
             return 0
         }
         val rounded = EconomyStore.round(total)
-        EconomyStore.deposit(player, rounded, "sell")
-        Msg.ok(player, "共卖出 $types 种物品，收入 ${EconomyStore.format(rounded)}")
+        if (!EconomyStore.credit(player, rounded)) {
+            Msg.err(player, "超过余额上限，未出售物品")
+            return 0
+        }
+        slots.forEach { player.inventory.setItem(it, ItemStack.EMPTY) }
+        Msg.ok(player, "共卖出 ${slots.size} 叠物品，收入 ${EconomyStore.format(rounded)}")
         return 1
     }
 
@@ -399,18 +425,24 @@ class EconomyFeature : Feature() {
         }
 
         router.post("/api/economy/{key}/give") { request ->
-            val amount = request.requireField("amount").get("amount").asDouble
+            val raw = request.requireField("amount").get("amount")
+            require(raw.isJsonPrimitive && raw.asJsonPrimitive.isNumber) { "金额须为数字" }
+            val amount = EconomyStore.round(raw.asDouble)
+            require(raw.asDouble >= 0 && amount <= EconomyConfigStore.config.maxBalance) { "金额超出范围" }
             val name = VoidkitServer.onServer {
                 val player = PlayerViews.findOnline(request.param("key"))
                     ?: throw IllegalArgumentException("该玩家不在线（只能给在线玩家发钱）")
-                EconomyStore.deposit(player, amount, "api-give")
+                require(EconomyStore.credit(player, amount)) { "金额无效或超过余额上限" }
                 player.gameProfile.name
             }
             ApiJson.obj("ok", true, "message", "已发放 ${EconomyStore.format(amount)} 给 $name")
         }
 
         router.post("/api/economy/{key}/set") { request ->
-            val amount = request.requireField("amount").get("amount").asDouble
+            val raw = request.requireField("amount").get("amount")
+            require(raw.isJsonPrimitive && raw.asJsonPrimitive.isNumber) { "金额须为数字" }
+            val amount = EconomyStore.round(raw.asDouble)
+            require(raw.asDouble >= 0 && amount <= EconomyConfigStore.config.maxBalance) { "金额超出范围" }
             val name = VoidkitServer.onServer {
                 val player = PlayerViews.findOnline(request.param("key"))
                     ?: throw IllegalArgumentException("该玩家不在线")

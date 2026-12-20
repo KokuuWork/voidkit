@@ -51,12 +51,6 @@ class VoidkitDisplay(bus: IEventBus, container: ModContainer) {
         // 也无法在**自己发言里**用变量。想收紧就在某个组加 `-voidkit.chat.color` /
         // `-voidkit.chat.placeholder` 即可（显式否定在这些节点之前生效）。
         // 注意：聊天**模板**本身不受这两个节点影响，永远解析 —— 那是服主配置，不是玩家输入。
-        PluginRegistry.onBoot(MODID) {
-            val chat = DisplayStore.chat
-            // 按来源登记：聊天节点名取自配置，重载后要能**替换**旧名字。
-            PublicNodes.registerFor(MODID, chat.colorPermission, chat.placeholderPermission)
-        }
-
         // 公开配置快照给面板（web 插件不需要 import 本插件）
         ConfigSnapshots.register("display") {
             val chat = DisplayStore.chat
@@ -83,6 +77,8 @@ class VoidkitDisplay(bus: IEventBus, container: ModContainer) {
             DisplayStore.load()
             AnnounceStore.load()
             MenuStore.load()
+            val chat = DisplayStore.chat
+            PublicNodes.registerFor(MODID, chat.colorPermission, chat.placeholderPermission)
         }
 
         // `/vk reload` 时重读的**只有配置文件**：显示层四份 + 公告 + 菜单。

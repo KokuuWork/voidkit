@@ -44,7 +44,20 @@ class MotdFeature : Feature() {
     @Volatile
     private var currentLines: List<String> = emptyList()
 
+    private var original: String? = null
+
+    override fun onServerStop(server: MinecraftServer) {
+        original?.takeIf { server.motd == lastApplied }?.let {
+            server.setMotd(it)
+            server.invalidateStatus()
+        }
+        original = null
+        currentLines = emptyList()
+        lastApplied = ""
+    }
+
     override fun onServerStart(server: MinecraftServer) {
+        original = server.motd
         seconds = 0
         cursor = 0
         apply(server)
@@ -140,7 +153,11 @@ class MotdFeature : Feature() {
         val cfg = DisplayStore.motd
         var changed = false
 
-        json.get("enabled")?.takeIf { it.isJsonPrimitive }?.asBoolean?.let { cfg.enabled = it; changed = true }
+        json.get("enabled")?.let {
+            require(it.isJsonPrimitive && it.asJsonPrimitive.isBoolean) { "enabled 必须是布尔值" }
+            cfg.enabled = it.asBoolean
+            changed = true
+        }
         json.get("updateSeconds")?.takeIf { it.isJsonPrimitive }?.asInt?.let {
             cfg.updateSeconds = it.coerceIn(1, 3600); changed = true
         }
@@ -168,6 +185,13 @@ class MotdFeature : Feature() {
         if (changed) {
             cfg.normalize()
             DisplayStore.saveMotd()
+            if (json.has("enabled")) {
+                // 与核心开关保持一致，停用时立即清理已推送的内容。
+                val core = org.voidkit.core.VoidkitCore
+                if (core.config.features.remove(id) != null) core.saveConfig()
+                org.voidkit.core.core.PluginRegistry.reload(org.voidkit.core.api.VoidkitServer.require())
+                return true
+            }
             onReload(org.voidkit.core.api.VoidkitServer.require())
         }
         return changed

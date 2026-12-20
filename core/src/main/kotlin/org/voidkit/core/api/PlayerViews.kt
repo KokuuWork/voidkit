@@ -54,11 +54,12 @@ object PlayerViews {
         "lastJoin", profile.lastJoin,
         "lastQuit", profile.lastQuit,
         "lastSeen", profile.lastSeen,
-        "playtimeSeconds", profile.playtimeSeconds,
+        "playtimeSeconds", profile.playtimeSeconds + if (profile.online && profile.sessionStart > 0)
+            ((System.currentTimeMillis() - profile.sessionStart) / 1000L).coerceAtLeast(0L) else 0L,
         "joinCount", profile.joinCount,
         "homeCount", profile.homes?.size ?: 0,
         "group", VoidkitServices.permission().groupOf(UUID.fromString(profile.uuid)),
-        "muted", profile.muted,
+        "muted", profile.isMuted(System.currentTimeMillis()),
         "knownNames", ApiJson.arr(profile.knownNames),
     )
 

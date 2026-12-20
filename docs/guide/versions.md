@@ -1,28 +1,13 @@
 # 版本与加载器
 
-Voidkit 是**多加载器 + 多版本**的套件：同一个仓库、同一套代码，按**版本线分支**维护。
-
-```
-KokuuWork/voidkit
-├── main                1.21.1 · NeoForge 21.1.x   ← 主线
-├── mc/1.21.1-forge     1.21.1 · Forge 52.x        （与 NeoForge 是两套加载器，需独立一份）
-├── feat/fabric         1.21.1 · Fabric            （需一并装 Fabric API）
-└── mc/1.20.1           1.20.1 · Forge + NeoForge  （同一份 jar，两个加载器通用）
-```
-
-> ✅ 四条线**均已真机起服验证**：各 23/23 模块注册、管理 API 全部 200、无致命错误。
-
-> **不按加载器分仓库。** 早期曾打算给 Fabric 单开一个仓库，后来统一改成
-> **一个仓库 + 版本线分支** —— 代码只有一份，差异集中在 `core.platform` 适配层，
-> 分仓会让「同一处 bug 要改三遍」，得不偿失。
-
-## 支持矩阵
+主力版本为 Forge 1.20.1 和 NeoForge 1.21.1。其余两个已发布的 Forge / NeoForge 组合继续获得兼容性修复。
 
 | Minecraft | NeoForge | Forge | Fabric |
 |---|---|---|---|
-| **1.21.1** | ✅ 已发布（主线 `main`） | ✅ 已发布（`mc/1.21.1-forge`，需 Forge 52.x） | ✅ 已发布（`feat/fabric`，需 Fabric API） |
-| **1.20.1** | ✅ 同一份 jar | ✅ 同一份 jar（`mc/1.20.1`） | ⏳ 规划中 |
-| 1.20.4 | 构建配置就绪，未验证 | — | ⏳ 规划中 |
+| 1.21.1 | 主力 `main` | 兼容维护 `mc/1.21.1-forge` | 暂停维护 `feat/fabric` |
+| 1.20.1 | 兼容维护 `mc/1.20.1` | 主力 `mc/1.20.1` | 暂无计划 |
+
+Hub 和 Fabric 保留在 [历史发布 0.1.0-beta.4](https://github.com/KokuuWork/voidkit/releases/tag/0.1.0-beta.4)。Inspector 和 Guard 独立发布，只提供 Forge 1.20.1、NeoForge 1.21.1 和 Forge 1.21.1。
 
 **1.20.1 为什么 Forge 与 NeoForge 共用一份 jar？**
 
@@ -45,13 +30,13 @@ NeoForge 在 2023 年从 Forge 分裂，**1.20.1 时期的构建与 Forge 几乎
 | 1.21.1 NeoForge | `main` 分支的产物 |
 | 1.20.1（Forge 或 NeoForge） | `mc/1.20.1` 分支的产物 |
 | 1.21.1 Forge 52.x | `mc/1.21.1-forge` 分支的产物 |
-| 1.21.1 Fabric（需 Fabric API） | `feat/fabric` 分支的产物 |
+| 1.21.1 Fabric（需 Fabric API） | 历史版本，暂停维护 |
 
 产物文件名里带版本线与加载器，**一眼能看出属于哪条线**：
 
 ```
-voidkit_core-0.1.0-beta.4+mc1.21.1-neoforge.jar
-voidkit_core-0.1.0-beta.4+mc1.20.1-forge.jar
+voidkit_core-0.1.0-beta.5+mc1.21.1-neoforge.jar
+voidkit_core-0.1.0-beta.5+mc1.20.1-forge.jar
 ```
 
 不想自己构建？[Releases](https://github.com/KokuuWork/voidkit/releases) 里每个版本线各有一个整版 zip。
@@ -83,7 +68,7 @@ net.minecraft.*（各平台同包同名）/ 加载器 API（要收口）
 - 各线的构建栈可以不同：1.21.1 Forge 线用 **ForgeGradle 7 + Gradle 9.3.1 + Kotlin 2.4.21**，
   其余线是 ModDevGradle + Gradle 8.12.1 + Kotlin 2.1.0（详见 `PORTING-1.21.1-FORGE.md`）
 - **`main` 永远是最新主线**，不要合回低于它的版本线
-- 修 bug 时优先修 `main`，再 forward/back-port 到其它版本线
-- `core.api` 的改动必须**同时满足所有版本线**，否则说明抽象漏了
+- 修 bug 时优先修 `main`，同步到仍在维护的 Forge 和 NeoForge 版本线
+- `core.api` 的改动必须**同时满足在维护的版本线**，否则说明抽象漏了
 
 > 各版本线的施工单与进度：仓库根的 `PORTING-1.20.1.md`、`MIGRATION.md`、`ROADMAP.md`。

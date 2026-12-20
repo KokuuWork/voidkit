@@ -39,7 +39,7 @@ class BackFeature : Feature() {
             source.player != null && VoidkitServices.permission().has(source, NODE)
         }
         dispatcher.register(Commands.literal("back").requires(requires).executes { back(it.source) })
-        dispatcher.register(Commands.literal("return").requires(requires).executes { back(it.source) })
+        if (dispatcher.root.getChild("return") == null) dispatcher.register(Commands.literal("return").requires(requires).executes { back(it.source) })
     }
 
     @Throws(CommandSyntaxException::class)
@@ -55,8 +55,9 @@ class BackFeature : Feature() {
         }
         val profile = DataStore.get()?.profile(player.uuid, player.gameProfile.name)
         val target = profile?.back
-        if (!Teleports.back(player)) {
-            Msg.err(player, "返回失败：目标维度 ${target?.dim ?: "?"} 不存在")
+        val result = EssentialsTeleport.to(player, target)
+        if (!result.success) {
+            Msg.err(player, if (result.failure == TeleportFailure.COOLDOWN) "传送冷却中，还需 ${result.remainingSeconds} 秒" else "返回失败：目标维度 ${target?.dim ?: "?"} 不存在")
             return 0
         }
         Msg.ok(player, "已返回 ${target?.display() ?: ""}")
@@ -65,6 +66,7 @@ class BackFeature : Feature() {
 
     /** 死亡时记录死亡点，/back 即可回到死亡处。 */
     override fun onPlayerDeath(e: org.voidkit.core.api.events.VPlayerDeath) {
+        if (!EssentialsStore.config.backEnabled) return
         val player = e.player
         val store = DataStore.get() ?: return
         store.profile(player.uuid, player.gameProfile.name).back = StoredLocation.of(player)

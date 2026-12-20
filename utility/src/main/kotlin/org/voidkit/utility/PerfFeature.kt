@@ -127,15 +127,6 @@ class PerfFeature : Feature() {
 
     private var lastWarnAt = 0L
 
-    /**
-     * 干预冷却表的上限。
-     *
-     * 它是按"维度:区块X:区块Z"累积的 —— 长跑几个月下来能攒出几十万个键。
-     * 超过上限就清一次（本来也只是防"反复卸载同一个区块"，丢历史没有副作用）。
-     */
-    private companion object {
-        const val MAX_COOLDOWN_ENTRIES = 8192
-    }
 
     // ---------- 生命周期 ----------
 
@@ -143,7 +134,7 @@ class PerfFeature : Feature() {
         PerfStore.load()
         seconds = 0
         interveneCooldown.clear()
-        sample(server)
+        if (PerfStore.config.enabled) sample(server, scheduled = true)
     }
 
     override fun onReload(server: MinecraftServer) {
@@ -152,18 +143,18 @@ class PerfFeature : Feature() {
     }
 
     override fun onSecond(server: MinecraftServer) {
-        if (!enabled) return
+        if (!enabled || !PerfStore.config.enabled) return
         val cfg = PerfStore.config
         seconds++
         if (seconds < cfg.sampleSeconds.coerceAtLeast(5)) return
         seconds = 0
-        sample(server)
+        sample(server, scheduled = true)
     }
 
     // ---------- 采样 ----------
 
     /** 采一次样：更新指标、算热点、必要时提醒与干预。 */
-    fun sample(server: MinecraftServer) {
+    fun sample(server: MinecraftServer, scheduled: Boolean = false) {
         val cfg = PerfStore.config
 
         // ---- 时间指标 ----
@@ -189,7 +180,7 @@ class PerfFeature : Feature() {
                     entity is Projectile -> projectiles++
                     entity is Mob -> mobs++
                 }
-                if (cfg.chunkTopEnabled) {
+                if (cfg.chunkTopEnabled || (scheduled && cfg.interveneEnabled)) {
                     val pos = entity.chunkPosition()
                     val key = "$dim:${pos.x}:${pos.z}"
                     val stat = stats.getOrPut(key) { ChunkStat(dim, pos.x, pos.z, 0, 0) }
@@ -213,6 +204,7 @@ class PerfFeature : Feature() {
             emptyList()
         }
 
+        if (!scheduled || !cfg.enabled) return
         checkWarn(server, cfg)
         if (cfg.interveneEnabled) intervene(server, stats.values, cfg)
     }
@@ -279,12 +271,7 @@ class PerfFeature : Feature() {
         val over = stats.filter { it.total >= cfg.interveneThreshold }
         if (over.isEmpty()) return
 
-        // 冷却表按区块键累积，长跑会一直涨。到上限就清空一次 ——
-        // 它只是防"反复卸载同一个区块"，丢历史没有副作用。
-        if (interveneCooldown.size > MAX_COOLDOWN_ENTRIES) {
-            interveneCooldown.clear()
-            VoidkitCore.LOG.debug("性能干预冷却表已清空（超过 {} 条）", MAX_COOLDOWN_ENTRIES)
-        }
+        pruneCooldowns(interveneCooldown, now, cfg.interveneCooldownSeconds * 1000L)
 
         var budget = cfg.interveneMaxPerRun
         over.forEach { stat ->
@@ -324,6 +311,7 @@ class PerfFeature : Feature() {
             val id = TrashValue.idOf(entity.item)
             if (id in ClearLagStore.protectedSet) return@forEach
             if (cfg.keepNamedItems && VItems.hasCustomName(entity.item)) return@forEach
+            if (entity.hasPickUpDelay() || !publicDrop(entity)) return@forEach
             out += entity
         }
         return out
@@ -332,12 +320,15 @@ class PerfFeature : Feature() {
     // ---------- 命令 ----------
 
     override fun registerCommands(dispatcher: CommandDispatcher<CommandSourceStack>) {
-        dispatcher.register(
-            Commands.literal("perf")
+        val node = dispatcher.register(
+            Commands.literal("vperf")
                 .requires { VoidkitServices.permission().has(it, "voidkit.perf") }
                 .executes { report(it.source, false) }
                 .then(Commands.literal("chunks").executes { report(it.source, true) })
         )
+        if (dispatcher.root.getChild("perf") == null) {
+            dispatcher.register(Commands.literal("perf").requires(node.requirement).executes(node.command).redirect(node))
+        }
     }
 
     private fun report(source: CommandSourceStack, chunks: Boolean): Int {

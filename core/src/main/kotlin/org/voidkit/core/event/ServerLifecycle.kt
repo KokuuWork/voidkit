@@ -116,7 +116,7 @@ object ServerLifecycle : ServerLifecycleListener {
         DataStore.shutdown()
         VoidkitServer.detach()
         startedAtMs = 0L
-        VoidkitCore.LOG.info("Voidkit 已保存并关闭")
+        VoidkitCore.LOG.info("Voidkit 已关闭")
     }
 
     override fun onServerTick(server: MinecraftServer) {

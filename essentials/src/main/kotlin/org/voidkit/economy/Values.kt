@@ -8,7 +8,8 @@ import org.voidkit.core.util.ConfigFiles
 /**
  * 物品估值表 `economy/values.json` 的结构。
  *
- * 键有两种写法：
+ * 键有三种写法：
+ *  - 物品 id 前缀：`modid:ore_*`，仅支持末尾通配符
  *  - 精确物品 id：`minecraft:diamond`
  *  - 物品标签：`#minecraft:logs`、`#c:ingots`（以 `#` 开头）
  *
@@ -33,7 +34,7 @@ class ValueFile {
         val src = values
         values = linkedMapOf()
         src?.forEach { (k, v) ->
-            if (k != null && v != null && v >= 0) values[k] = v
+            if (k != null && v != null && v.isFinite() && v >= 0) values[k] = Money.round(v)
         }
         if (fallback == null || fallback !in setOf("none", "rarity")) fallback = "none"
     }
@@ -44,7 +45,7 @@ object ValueComments {
 
     val VALUES: Map<String, String> = mapOf(
         "values" to "物品估值表：键为物品 id（minecraft:diamond）或物品标签（#minecraft:logs，以 # 开头）。\n" +
-            "查找优先级：精确 id > 标签 > fallback。单价不含数量，卖出时按堆叠数量累乘。",
+            "查找优先级：精确 id > 标签 > 最长前缀（modid:ore_*） > fallback。单价不含数量，卖出时按堆叠数量累乘。",
         "fallback" to "没命中任何条目时的兜底定价：\n" +
             "  none   不估价（单价 0，无法出售）\n" +
             "  rarity 按稀有度估价（COMMON=1、UNCOMMON=5、RARE=20、EPIC=100）",
@@ -92,7 +93,7 @@ object Values {
      * 优先级：
      *  1. 精确物品 id 命中
      *  2. 遍历物品标签，`#标签` 命中
-     *  3. fallback：`none` → 0；`rarity` → 按稀有度映射
+     *  3. 最长 id 前缀，再按 fallback 兜底
      */
     fun valueOf(stack: ItemStack): Double {
         val values = file.values
@@ -107,6 +108,7 @@ object Values {
             if (v != null) return v
         }
 
+        prefixPrice(values, id)?.let { return it }
         return when (file.fallback) {
             "rarity" -> when (stack.rarity) {
                 Rarity.COMMON -> 1.0
@@ -128,7 +130,21 @@ object Values {
         val values = file.values
         values[id]?.let { return it }
         if (!id.startsWith("#")) values["#$id"]?.let { return it }
-        return 0.0
+        return prefixPrice(values, id) ?: 0.0
+    }
+
+    internal fun prefixPrice(values: Map<String, Double>, id: String): Double? {
+        if (id.startsWith('#') || id.indexOf(':') <= 0) return null
+        var longest = 0
+        var price: Double? = null
+        for ((key, value) in values) {
+            if (!key.endsWith('*') || ':' !in key || key.length <= longest) continue
+            if (id.startsWith(key.dropLast(1))) {
+                longest = key.length
+                price = value
+            }
+        }
+        return price
     }
 
     /** 供 `/value` 补全：估值表 key 去掉标签前缀 `#`。 */

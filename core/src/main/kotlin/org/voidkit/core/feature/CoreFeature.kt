@@ -54,7 +54,17 @@ class CoreFeature : Feature() {
                 .then(Commands.literal("save").executes { save(it.source) })
                 .then(Commands.literal("token").executes { token(it.source) })
                 .then(Commands.literal("api").executes { api(it.source) })
-                .then(Commands.literal("features").executes { features(it.source) })
+                .then(Commands.literal("features").executes { features(it.source) }
+                    .then(Commands.argument("id", StringArgumentType.word())
+                        .suggests { _, builder ->
+                            SharedSuggestionProvider.suggest(PluginRegistry.all().map { it.id } - "core", builder)
+                        }
+                        .then(Commands.literal("on").executes {
+                            switchFeature(it.source, StringArgumentType.getString(it, "id"), true)
+                        })
+                        .then(Commands.literal("off").executes {
+                            switchFeature(it.source, StringArgumentType.getString(it, "id"), false)
+                        })))
                 .then(Commands.literal("placeholders").executes { placeholders(it.source) })
                 .then(
                     Commands.literal("group")
@@ -120,6 +130,7 @@ class CoreFeature : Feature() {
                 dispatcher.register(
                     Commands.literal("voidkit")
                         .requires { VoidkitServices.permission().has(it, ADMIN_NODE) }
+                        .executes { help(it.source) }
                         .redirect(node)
                 )
             }
@@ -138,7 +149,7 @@ class CoreFeature : Feature() {
             "save" to "立刻落盘玩家数据",
             "token" to "查看管理 API 令牌",
             "api" to "管理 API 监听状态",
-            "features" to "模块清单",
+            "features" to "模块清单，使用 features <id> on|off 切换",
             "placeholders" to "可用变量清单",
             "group <玩家> <组>" to "设置玩家权限组",
             "perm add|del <玩家> <节点>" to "增删玩家权限节点"
@@ -163,8 +174,16 @@ class CoreFeature : Feature() {
     }
 
     private fun reload(source: CommandSourceStack): Int {
-        VoidkitCore.loadConfig()
+        if (!VoidkitCore.tryLoadConfig()) {
+            Msg.err(source, "内核配置加载失败，请检查日志")
+            return 0
+        }
         PluginRegistry.reload(source.server)
+        val failures = PluginRegistry.all().mapNotNull { f -> PluginRegistry.failure(f.id)?.let { "${f.id} $it" } }
+        if (failures.isNotEmpty()) {
+            Msg.err(source, "部分模块重载失败：${failures.joinToString()}，请检查日志")
+            return 0
+        }
         Msg.ok(
             source,
             "配置已重载，当前启用 ${PluginRegistry.active().size}/${PluginRegistry.all().size} 个模块"
@@ -188,8 +207,11 @@ class CoreFeature : Feature() {
             Msg.err(source, "数据存储尚未就绪")
             return 0
         }
-        store.saveAll()
-        store.saveGlobal()
+        val failed = store.saveSnapshot()
+        if (failed.isNotEmpty()) {
+            Msg.err(source, "保存失败 ${failed.size} 个文件：${failed.take(5).joinToString()}，详情见日志")
+            return 0
+        }
         Msg.ok(source, "已保存 ${store.all().size} 份玩家档案与全局数据")
         return 1
     }
@@ -253,10 +275,30 @@ class CoreFeature : Feature() {
         return 1
     }
 
+    private fun switchFeature(source: CommandSourceStack, id: String, enabled: Boolean): Int {
+        val feature = PluginRegistry.byId(id)
+        if (feature == null || id == "core") {
+            Msg.err(source, "模块不存在或不可切换：$id")
+            return 0
+        }
+        if (!VoidkitCore.updateFeature(id, enabled)) {
+            Msg.err(source, "模块开关保存失败，请检查日志")
+            return 0
+        }
+        if (reload(source) == 0) return 0
+        if (feature.enabled != enabled) {
+            Msg.err(source, "模块 $id 未切换成功")
+            return 0
+        }
+        Msg.ok(source, "$id 已${if (enabled) "开启" else "关闭"}")
+        return 1
+    }
+
     private fun features(source: CommandSourceStack): Int {
         Msg.info(source, "===== 功能模块（${PluginRegistry.active().size}/${PluginRegistry.all().size}） =====")
         PluginRegistry.all().forEach { feature ->
-            val mark = if (feature.enabled) "&a[开]" else "&7[关]"
+            val mark = PluginRegistry.failure(feature.id)?.let { "&c[$it]" }
+                ?: if (feature.enabled) "&a[开]" else "&7[关]"
             val line = "$mark &f${feature.id} &7- ${feature.displayName}"
             Msg.text(source, line)
         }

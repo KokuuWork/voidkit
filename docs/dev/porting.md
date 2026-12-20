@@ -1,6 +1,6 @@
 # 跨平台与跨版本移植
 
-Voidkit 的目标是支持 **NeoForge + Fabric，1.20.X – 1.21.X**。
+目前维护 Forge 和 NeoForge。
 这套能力靠内核的 `core.platform` **适配层**实现。
 
 ## 核心认知
@@ -52,24 +52,8 @@ override fun onPlayerQuit(player: ServerPlayer) { ... }
 
 而不用关心底层是哪套事件总线。
 
-## 移植清单（大致）
+## 当前工作
 
-| 目标 | 要改的 |
-|---|---|
-| **Fabric** | 新增 `platform/fabric/`（一个 `@Mod` 入口 + 各接口实现）；业务代码零改动 |
-| **1.20.x** | 新增/调整 `platform/neoforge-1.20/`，主要是 `VItems` 的 NBT ↔ DataComponent 实现 |
-| **Forge** | 暂缓（优先级低于 Fabric） |
-
-## 当前状态
-
-- `core.platform` 适配层已落地：假玩家判定、游戏目录、生命周期事件已收口。
-- **事件抽象（VEvent）** 与 **物品抽象（VItems）** 正在推进 ——
-  这是从「NeoForge 单平台」到「多平台多版本」的关键一跃。
-
-## 反作弊的移植
-
-[VoidkitGuard](../anticheat/) 同样遵循这套思路：`common` / `server` / `client`
-是平台无关的，唯一碰 `net.neoforged.*` 的是 `platform/neoforge/`。
-换加载器 = 新增一个 `platform/fabric/` 目录。
+Hub 与 Fabric 暂停维护。旧版说明仅供已有服务器使用。主力版本为 Forge 1.20.1 和 NeoForge 1.21.1。 虚拟容器和物品状态差异应由实际加载器和版本验证。
 
 > 具体进度与剩余工作量见仓库根的 `ROADMAP.md`。

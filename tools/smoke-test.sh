@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+export PYTHONUTF8=1 PYTHONIOENCODING=utf-8
 # VoidkitCore 冒烟自检：起一个开发用服务端，等它加载完成，逐个打管理 API，然后收尾。
 #
 # 目的不是"能不能编译"，而是"模组真的能加载、23 个模块真的注册上了、
@@ -45,7 +46,7 @@ if [ ! -f core/run/eula.txt ]; then
 fi
 
 # ---------- 隔离运行环境（避免与正在运行的真实服撞车） ----------
-printf 'server-port=25599\n' > core/run/server.properties
+printf 'server-ip=127.0.0.1\nserver-port=25599\n' > core/run/server.properties
 
 # ---------- 把插件 jar 放进开发服的 mods/ ----------
 # 多项目之后 :core:runServer 只加载内核自己。要验证整条链路，必须把各插件产出的

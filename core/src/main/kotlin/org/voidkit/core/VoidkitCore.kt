@@ -83,6 +83,7 @@ class VoidkitCore(bus: IEventBus, container: ModContainer) {
 
         val LOG: Logger = LogUtils.getLogger()
 
+        @Volatile
         var config: VoidkitConfig = VoidkitConfig()
             private set
 
@@ -91,28 +92,51 @@ class VoidkitCore(bus: IEventBus, container: ModContainer) {
 
         /** 由 [ServerLifecycle] 在服务端启动阶段调用（此时配置根目录已就绪）。 */
         fun loadConfig() {
+            tryLoadConfig()
+        }
+
+        internal fun tryLoadConfig(): Boolean {
             try {
                 // ⚠️ 必须在改写文件**之前**留底 —— 旧版把各插件的配置都塞在这里，
                 //    插件要靠这份留存把自己的初版配置从旧值生成出来（见 LegacyConfig）。
                 LegacyConfig.capture()
 
-                config = ConfigFiles.load(CORE_FILE, VoidkitConfig::class.java, ConfigComments.CORE) { VoidkitConfig() }
-                // Gson 走 Unsafe 分配对象，Kotlin 的默认参数不生效 —— 加载后必须补一遍
-                config.normalize()
+                val next = ConfigFiles.readExisting(CORE_FILE, VoidkitConfig::class.java) ?: VoidkitConfig()
+                next.normalize()
+                if (!writeConfig(next)) return false
+                config = next
                 // 语言要在任何消息产生之前定下来
                 VoidkitLang.setLocale(config.language)
                 configFile = ConfigFiles.resolve(CORE_FILE)
-                saveConfig()
                 LOG.info("内核配置就绪：{}", configFile)
+                return true
             } catch (t: Throwable) {
-                LOG.error("加载配置失败，改用默认值继续", t)
+                LOG.error("加载配置失败，保留当前配置", t)
+                return false
             }
         }
 
         fun saveConfig() {
-            runCatching { ConfigFiles.save(CORE_FILE, config, ConfigComments.CORE) }
-                .onFailure { LOG.error("保存配置失败", it) }
+            writeConfig(config)
         }
+
+        internal fun updateFeature(id: String, enabled: Boolean): Boolean = runCatching {
+            require(id != "core" && PluginRegistry.byId(id) != null)
+            val next = ConfigFiles.readExisting(CORE_FILE, VoidkitConfig::class.java) ?: return false
+            next.normalize()
+            next.features[id] = enabled
+            writeConfig(next)
+        }.onFailure { LOG.error("切换模块失败", it) }.getOrDefault(false)
+
+        private fun writeConfig(value: VoidkitConfig): Boolean = runCatching {
+            // 保留暂未安装插件的旧字段，避免下次启动时丢失迁移来源。
+            val tree = com.google.gson.Gson().toJsonTree(value).asJsonObject
+            val existing = ConfigFiles.readExisting(CORE_FILE, com.google.gson.JsonObject::class.java)
+            existing?.entrySet()?.forEach { (key, field) ->
+                if (!tree.has(key)) tree.add(key, field)
+            }
+            ConfigFiles.saveChecked(CORE_FILE, tree, ConfigComments.CORE)
+        }.onFailure { LOG.error("保存配置失败", it) }.getOrDefault(false)
 
         fun randomToken(): String {
             val bytes = ByteArray(32)

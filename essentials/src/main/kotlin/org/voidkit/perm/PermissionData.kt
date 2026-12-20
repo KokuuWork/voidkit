@@ -51,7 +51,7 @@ class UserPermissionData {
     fun pruneExpired(now: Long): Boolean {
         normalize()
         // until == 0 表示永不过期，不能删
-        return tempPermissions.removeIf { it.until in 1 until now }
+        return tempPermissions.removeIf { it.until in 1..now }
     }
 
     /** 当前生效的临时节点。 */

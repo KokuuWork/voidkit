@@ -2,8 +2,7 @@
 
 ## 玩家需要装 mod 吗？
 
-**不需要。** Voidkit 主体是纯服务端，玩家用原版客户端即可进服。
-只有 [反作弊](./../anticheat/) 的客户端 Agent 需要玩家安装（那是可选的强化项）。
+Voidkit 主套件无需专用客户端，整合包与 Guard 有独立要求。
 
 ## 会不会拖慢服务器 / 影响 TPS？
 
@@ -70,15 +69,7 @@ voidkit_title (version 1.0.0 -> MISSING)
 
 ## 支持 Fabric / 1.20.x 吗？
 
-支持，而且是**同一套代码**：`core.platform` 适配层就是为跨加载器/跨版本准备的，
-项目采用 **一个仓库 + 版本线分支**维护：
-
-| Minecraft | NeoForge | Forge | Fabric |
-|---|---|---|---|
-| **1.21.1** | ✅ 已发布（`main`） | ✅ 已发布（`mc/1.21.1-forge`，需 Forge 52.x） | ✅ 已发布（`feat/fabric`，需 Fabric API） |
-| **1.20.1** | ✅ 同一份 jar | ✅ 同一份 jar（`mc/1.20.1`） | ⏳ 未做 |
-
-详细的版本矩阵与分支纪律见 [版本与加载器](./versions.md)。
+Hub 与 Fabric 暂停维护。旧版说明仅供已有服务器使用。主力版本为 Forge 1.20.1 和 NeoForge 1.21.1。 参见[版本表](./versions.md)。
 
 ## 反作弊能做到什么、做不到什么？
 

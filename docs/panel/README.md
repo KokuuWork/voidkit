@@ -1,5 +1,7 @@
 # 管理平台（VoidkitHub）
 
+> Hub 与 Fabric 暂停维护。旧版说明仅供已有服务器使用。主力版本为 Forge 1.20.1 和 NeoForge 1.21.1。 可从[历史发布 0.1.0-beta.4](https://github.com/KokuuWork/voidkit/releases/tag/0.1.0-beta.4)下载。原有安装保留配置、密钥及 hubdata 目录。请限制网络访问。
+
 ```
 hub/            ← 本仓库内的 Go 程序，与 JVM 无关
 ```
@@ -22,7 +24,7 @@ hub/            ← 本仓库内的 Go 程序，与 JVM 无关
 
 ## 快速开始
 
-不想自己编译？[Releases](https://github.com/KokuuWork/voidkit/releases) 里有 **3 平台的预编译二进制**
+不想自己编译？[历史发布 0.1.0-beta.4](https://github.com/KokuuWork/voidkit/releases/tag/0.1.0-beta.4) 里有 **3 平台的预编译二进制**
 （`voidkithub-windows-amd64.exe` / `voidkithub-linux-amd64` / `voidkithub-darwin-arm64`），
 下载后 `chmod +x` 直接跑。
 

@@ -1,7 +1,7 @@
 # display（展示层）
 
 ```
-mods/voidkit_display-0.1.0-beta.4+mc1.21.1-neoforge.jar
+mods/voidkit_display-0.1.0-beta.5+mc1.21.1-neoforge.jar
 ```
 
 服务器**门面**：MOTD、TAB 玩家列表、侧边栏记分牌、聊天栏格式、公告、菜单。
@@ -49,14 +49,14 @@ mods/voidkit_display-0.1.0-beta.4+mc1.21.1-neoforge.jar
 
 | 字段 | 说明 |
 |---|---|
-| `header` / `footer` | 顶栏 / 底栏，可多行，支持颜色码、`%变量%`、`[文字](动作)` 可点击 |
+| `header` / `footer` | 顶栏 / 底栏，可多行，支持颜色码、`%变量%` |
 | `updateSeconds` | 刷新间隔 |
 | `useGroupPrefix` | 是否把权限组前缀显示到玩家名上（按组统一，用原版队伍机制） |
 
-示例底栏放一排按钮：
+玩家可输入 `/tablinks`，在聊天栏使用顶栏和底栏中的交互链接。TAB 本身用于展示。
 
 ```jsonc
-"footer": ["&8[&a回城&8](run:/spawn \"&7点一下回到出生点\")  &8[&b主菜单&8](run:/menu)"]
+"footer": ["&a[回城](run:/spawn)  &b[主菜单](run:/menu)"]
 ```
 
 ## 记分牌
@@ -103,12 +103,12 @@ mods/voidkit_display-0.1.0-beta.4+mc1.21.1-neoforge.jar
 | `nameHover` | 鼠标悬停玩家名的浮层（每项一行，支持颜色与变量） |
 | `nameClick` | 点击玩家名执行的动作，如 `run:/tpa {name}` |
 
-> 名字的悬停浮层里**做不到显示玩家皮肤头像** —— 原版协议里浮层只能是文字。
+> `{message}` 前后均可放置 `{name}`，重复出现的名字也会应用 `nameHoverEnabled`、`nameHover` 和 `nameClick` 设置。
 
 ## 公告
 
 `voidkit/display/announce.json` —— 配置公告框线、通道与定时轮播。
-用 `/announce auto on|off` 开关轮播，`/announce list` 查看配置。
+用 `/announce auto on|off` 开关轮播，`/announce list` 显示公告与轮播设置及逐条消息。
 
 ## 菜单
 
@@ -117,15 +117,18 @@ mods/voidkit_display-0.1.0-beta.4+mc1.21.1-neoforge.jar
 
 ## 命令
 
+自行打开菜单需要 `voidkit.menu.use`。管理子命令接受 `voidkit.menu` 或 `voidkit.admin`，即使使用节点被拒绝也能管理。
+
 | 命令 | 说明 | 节点 | 默认 |
 |---|---|---|---|
-| `/menu` `/menu <名字>` | 打开菜单（含手持绑定物品右键） | `voidkit.menu.use` | 🟢 |
-| `/menu list` | 列出全部菜单 | `voidkit.menu` | 🔴 |
-| `/menu reload` | 重载菜单配置 | `voidkit.menu` | 🔴 |
-| `/menu open <玩家> <菜单>` | 给指定玩家打开菜单 | `voidkit.menu` | 🔴 |
+| `/tablinks` | 在聊天栏查看 TAB 顶栏、底栏并使用链接 | 仅玩家，无独立节点 | 🟢 |
+| `/menu` `/menu <名字>` | 打开菜单（绑定物品可另配权限） | `voidkit.menu.use` | 🟢 |
+| `/menu list` | 列出全部菜单 | `voidkit.menu` 或 `voidkit.admin` | 🔴 |
+| `/menu reload` | 重载菜单配置 | `voidkit.menu` 或 `voidkit.admin` | 🔴 |
+| `/menu open <玩家> <菜单>` | 给指定玩家打开菜单 | `voidkit.menu` 或 `voidkit.admin` | 🔴 |
 | `/announce <内容>` | 立即发一条公告 | `voidkit.announce` | 🔴 |
 | `/announce auto on\|off` | 开关定时轮播 | `voidkit.announce` | 🔴 |
-| `/announce list` | 查看公告配置 | `voidkit.announce` | 🔴 |
+| `/announce list` | 查看公告开关、手动通道、轮播状态、间隔、方式、通道和消息列表 | `voidkit.announce` | 🔴 |
 
 ## 权限节点
 
@@ -134,7 +137,7 @@ mods/voidkit_display-0.1.0-beta.4+mc1.21.1-neoforge.jar
 | `voidkit.menu.use` | 打开菜单、手持绑定物品右键 | 🟢 公开 |
 | `voidkit.chat.color` | 允许在聊天里用 `&` 颜色码 | 🟢 公开 |
 | `voidkit.chat.placeholder` | 允许在聊天里用 `%变量%` | 🟢 公开 |
-| `voidkit.menu` | 管理菜单（list / reload / 代开他人） | 🔴 |
+| `voidkit.menu` | 管理菜单，无需另授使用节点 | 🔴 |
 | `voidkit.announce` | 发布 / 管理公告 | 🔴 |
 
 > 「🟢 公开」的含义与关闭方式见 [权限节点参考](../guide/permissions.md)。

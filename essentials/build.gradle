@@ -2,3 +2,6 @@
 dependencies {
     implementation project(':core')
 }
+
+// 权限配置与存储测试使用和生产一致的依赖。
+sourceSets.test.runtimeClasspath += sourceSets.main.compileClasspath

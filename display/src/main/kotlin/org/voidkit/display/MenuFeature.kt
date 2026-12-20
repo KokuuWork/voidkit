@@ -94,6 +94,7 @@ class MenuFeature : Feature() {
             return
         }
 
+        MenuNav.clear(player)
         e.canceled = true
         MenuFeatureOpener.open(player, opener.menu)
     }
@@ -104,7 +105,7 @@ class MenuFeature : Feature() {
         // 玩家节点公开：菜单是给玩家用的，零配置下必须能打开（右键绑定物品同理）
         PublicNodes.register(USE_NODE)
 
-        // 根命令本身不设门槛 —— 按分支各自判定：
+        // 根命令接受任一权限，各分支独立复核。
         //   打开菜单 = 玩家；列出 / 重载 / 代开 = 管理
         val root = Commands.literal("menu")
 
@@ -149,12 +150,16 @@ class MenuFeature : Feature() {
                 )
         )
         // 不带参数 = 打开 main（如果存在）
-        root.requires { VoidkitServices.permission().has(it, USE_NODE) }
+        root.requires { VoidkitServices.permission().has(it, USE_NODE) || CommandPerms.admin(it, MANAGE_NODE) }
             .executes { open(it.source, DEFAULT_MENU) }
         dispatcher.register(root)
     }
 
     private fun open(source: CommandSourceStack, name: String): Int {
+        if (!VoidkitServices.permission().has(source, USE_NODE)) {
+            Msg.err(source, "没有使用菜单的权限")
+            return 0
+        }
         val player = source.player
         if (player == null) {
             Msg.err(source, "这个命令只能由玩家使用（控制台请用 /menu open <玩家> <菜单>）")

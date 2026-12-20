@@ -1,6 +1,5 @@
 package org.voidkit.utility
 
-import net.minecraft.core.component.DataComponents
 import net.minecraft.core.registries.BuiltInRegistries
 import net.minecraft.world.item.ItemStack
 import net.minecraft.world.item.Rarity
@@ -72,7 +71,13 @@ class TrimResult(
  * 只在服务端主线程访问（清扫、命令、GUI 点击都在主线程），所以用普通
  * `LinkedHashMap` 即可，不需要并发容器。
  */
-class TrashBin {
+class TrashBin(val owner: java.util.UUID? = null) {
+    fun accessibleBy(player: java.util.UUID): Boolean = owner == null || owner == player
+
+    companion object {
+        internal fun acceptedCount(current: Long, offered: Long, limit: Long): Long =
+            minOf(offered.coerceAtLeast(0), (limit.coerceAtLeast(0) - current.coerceAtLeast(0)).coerceAtLeast(0))
+    }
 
     /** 聚合条目。`LinkedHashMap` 保证 GUI 里的顺序稳定（不会每次打开都跳）。 */
     private val entries = LinkedHashMap<String, BinEntry>()
@@ -95,18 +100,28 @@ class TrashBin {
     fun add(stack: ItemStack, amount: Long, cfg: ClearLagConfig): Long {
         if (amount <= 0 || stack.isEmpty) return 0
 
-        val key = TrashValue.keyOf(stack)
+        val base = TrashValue.keyOf(stack)
+        var key = base
+        var collision = 0
+        // 哈希只做索引，合并前仍逐组件比较。
+        while (true) {
+            val old = entries[key] ?: break
+            if (ItemStack.isSameItemSameComponents(old.sample, stack)) break
+            key = "$base~${++collision}"
+        }
         val score = TrashValue.score(stack, cfg)
         val existing = entries[key]
 
         // 垃圾物品有每类保留上限 —— 圆石这种东西留一点意思一下就够了
-        val limit = if (score < 0) cfg.junkKeepLimit.toLong() else Long.MAX_VALUE
+        // 个人箱满时保留原实体，避免容量淘汰或垃圾限量吞掉玩家物品。
+        if (owner != null && existing == null && size() >= cfg.maxTypes) return 0
+        val limit = if (owner == null && score < 0) cfg.junkKeepLimit.toLong() else Long.MAX_VALUE
         val current = existing?.count ?: 0L
-        val accepted = if (limit == Long.MAX_VALUE) amount else (limit - current).coerceAtLeast(0L)
+        val accepted = acceptedCount(current, amount, limit)
         if (accepted <= 0) return 0
 
         if (existing != null) {
-            existing.count += accepted
+            existing.count = saturatingAdd(existing.count, accepted)
             return accepted
         }
 
@@ -130,7 +145,7 @@ class TrashBin {
 
         var droppedItems = 0L
         doomed.forEach {
-            droppedItems += it.count
+            droppedItems = saturatingAdd(droppedItems, it.count)
             entries.remove(it.key)
         }
         return TrimResult(doomed.size, droppedItems)
@@ -144,12 +159,28 @@ class TrashBin {
 
     fun size(): Int = entries.size
 
-    fun totalItems(): Long = entries.values.sumOf { it.count }
+    fun totalItems(): Long = entries.values.fold(0L) { total, entry -> saturatingAdd(total, entry.count) }
 
     fun isEmpty(): Boolean = entries.isEmpty()
 
     /** 取回某个条目的全部物品，并从桶里移除。找不到返回 null。 */
-    fun take(key: String): BinEntry? = entries.remove(key)
+    var revision: Long = 0
+        private set
+
+    fun invalidateMenus() { revision++ }
+
+    fun take(key: String): BinEntry? = entries.remove(key)?.also { invalidateMenus() }
+
+    /** 把从界面取出但因背包空间不足的数量原样放回，不再套用新的垃圾保留上限。 */
+    fun restore(entry: BinEntry, amount: Long = entry.count) {
+        if (amount <= 0) return
+        val existing = entries[entry.key]
+        if (existing == null) {
+            entries[entry.key] = BinEntry(entry.key, entry.sample.copy().also { it.setCount(1) }, amount, entry.score)
+        } else {
+            existing.count = saturatingAdd(existing.count, amount)
+        }
+    }
 
     /** 清空（下一轮清扫开始时调用，或管理员手动清）。 */
     fun clear() {
@@ -159,6 +190,9 @@ class TrashBin {
     }
 
     fun byKey(key: String): BinEntry? = entries[key]
+
+    private fun saturatingAdd(left: Long, right: Long): Long =
+        if (right > 0 && left > Long.MAX_VALUE - right) Long.MAX_VALUE else left + right
 }
 
 /**
@@ -192,7 +226,7 @@ object TrashValue {
         // 有「非默认组件」就按组件内容区分（药水 / 成书 / 地图 / 旗帜 / 潜影盒 / 附魔 /
         // 自定义名 / 损坏…），否则同类聚合。原来只认 3 类（名 / 附魔 / 损坏），
         // 会把不同药水、不同成书错误合并成一条，取回时变体丢失。
-        return if (VItems.hasExtraComponents(stack)) "$base#${stack.components.hashCode().toString(16)}" else base
+        return if (VItems.hasExtraComponents(stack)) "$base#${stack.components.hashCode()}" else base
     }
 
     /** 物品 id（不含聚合后缀）。 */
