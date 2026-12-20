@@ -177,7 +177,7 @@ object Text {
     }
 
     /** 纯 legacy 颜色/样式解析（不含点击语法）。 */
-    private fun colored(text: String): MutableComponent {
+    internal fun colored(text: String): MutableComponent {
         val root = Component.empty()
         val formats = ArrayList<ChatFormatting>()
         val buffer = StringBuilder()

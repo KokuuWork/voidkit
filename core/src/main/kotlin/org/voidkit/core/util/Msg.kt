@@ -5,6 +5,7 @@ import net.minecraft.commands.CommandSourceStack
 import net.minecraft.network.chat.Component
 import net.minecraft.network.chat.MutableComponent
 import net.minecraft.server.level.ServerPlayer
+import org.voidkit.core.VoidkitCore
 import org.voidkit.core.api.VoidkitLang
 
 /**
@@ -20,12 +21,19 @@ import org.voidkit.core.api.VoidkitLang
  */
 object Msg {
 
-    private val PREFIX: MutableComponent = Component.literal("[")
-        .withStyle(ChatFormatting.DARK_AQUA)
-        .append(Component.literal("Voidkit").withStyle(ChatFormatting.AQUA))
-        .append(Component.literal("] ").withStyle(ChatFormatting.DARK_AQUA))
+    // 前缀只解析颜色和样式，不解析点击动作。空根节点将前缀样式与正文隔开。
+    private class Prefix(val format: String) {
+        val component = Text.colored(format)
+    }
 
-    fun prefix(): MutableComponent = PREFIX.copy()
+    @Volatile private var cachedPrefix: Prefix? = null
+
+    fun prefix(): MutableComponent {
+        val format = VoidkitCore.config.messagePrefix
+        val prefix = cachedPrefix?.takeIf { it.format == format }
+            ?: Prefix(format).also { cachedPrefix = it }
+        return prefix.component.copy()
+    }
 
     fun colored(text: String, color: ChatFormatting): MutableComponent =
         Component.literal(text).withStyle(color)
