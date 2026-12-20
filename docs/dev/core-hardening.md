@@ -1,12 +1,14 @@
 # 内核生命周期加固施工单（Core Hardening）
 
+> Hub 与 Fabric 暂停维护。旧版说明仅供已有服务器使用。主力版本为 Forge 1.20.1 和 NeoForge 1.21.1。 下方为旧设计记录。
+
 > **这份文档给执行代码开发的模型看**（尤其是参数较小的模型）：按 T1 → T6 顺序一张任务卡一张任务卡地做，
 > 每张卡都是自包含的 —— 文件路径、现状代码、目标代码、操作步骤、验证命令、验收标准、禁止事项全部写在卡里。
 > **不要自由发挥**：卡里没让你改的文件一行都别动，卡里没让你加的方法一个都别加。
 
 - 关联 issue：`KokuuWork/voidkit` 的「架构：内核生命周期加固」issue（本文档是它的施工依据）
 - 前置阅读：`CONTRIBUTING.md`（commit 规范）、`docs/dev/adding-a-feature.md`（Feature 写法）
-- 施工分支：`main`（1.21.1 / NeoForge）。完成后按 §4.3 forward-port 到 `mc/1.20.1` 与 `feat/fabric`。
+- 施工分支：`main`（1.21.1 / NeoForge）。完成后按 §4.3 forward-port 到 `mc/1.20.1` 与 `mc/1.21.1-forge`。
 - **代码可信度**：本稿中的「目标文件全文 / 目标代码」已于 2026-10-13 在 main 线**实际编译通过并跑完 smoke-test**
   （23 模块注册、28 个管理 API 全 200、19 项结构断言全 ✓），验证后已回滚、留给施工模型按卡施工。
   照抄即可，不需要「优化」。
@@ -91,7 +93,7 @@ tools/smoke-test.sh -PmcVersion=1.21.1
 ### 4.3 分支纪律
 
 1. 全部任务在 `main` 上按 T1→T6 顺序提交，每个任务 commit 前跑 4.2。
-2. 六个任务全部完成、main 全绿后，**依次** cherry-pick 到 `mc/1.20.1` 和 `feat/fabric`（都是同一批 commit，不要重写）：
+2. 六个任务全部完成、main 全绿后，**依次** cherry-pick 到 `mc/1.20.1` 和 `mc/1.21.1-forge`（都是同一批 commit，不要重写）：
    ```bash
    git -C .worktrees/main log --oneline -6   # 找到 T1..T6 的 commit（老的在前）
    # 在主工作区（mc/1.20.1）：
@@ -99,9 +101,7 @@ tools/smoke-test.sh -PmcVersion=1.21.1
    ./build.sh build --continue -PmcVersion=1.20.1
    tools/smoke-test.sh -PmcVersion=1.20.1
    tools/e2e-forge-server.sh
-   # fabric 线（.worktrees/fabric，只需编译过；行为验证属 PORTING-FABRIC 阶段 3，本轮不做）：
-   git -C .worktrees/fabric cherry-pick <T1> <T2> <T3> <T4> <T5> <T6>
-   ./build.sh build --continue -PmcVersion=1.21.1
+   # 使用 mc/1.21.1-forge 的工作目录执行构建和测试。
    ```
 3. 三条线都绿了再 push（`git push`）；mc/1.20.1 若 cherry-pick 冲突，**停下来报告**，不要手动揉。
 4. 🚨 Gradle 一次只跑一个（共用 `~/.gradle`）：三条线的构建**串行**做，不要并行。
@@ -832,5 +832,5 @@ import org.voidkit.core.api.FeatureState
 - [ ] T1–T6 六个 commit 在 `main` 上，顺序清晰、message 双语合规。
 - [ ] main 线：`build` + `smoke-test` 全绿（23 feature / 28 API / 19 断言）。
 - [ ] `mc/1.20.1`：cherry-pick 后 `build` + `smoke-test` + `e2e-forge-server.sh` 全绿。
-- [ ] `feat/fabric`：cherry-pick 后 `build` 通过（行为验证归 PORTING-FABRIC 阶段 3）。
+- [ ] Forge 1.21.1 构建和回归通过。
 - [ ] 三条线 push 完成；关联 issue 评论汇总各线验证结果后关闭。

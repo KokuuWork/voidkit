@@ -34,24 +34,19 @@ voidkit/
     └── config.json          管理 API 监听地址与令牌
 ```
 
-**所有文件都带中文注释**，打开即可改。**配置文件按插件分家** —— 一份插件的配置可以整体备份、整体交接。
+目录按模块划分，实际文件取决于已安装和启用的模块。修改前先备份，并区分配置文件和运行数据。
 
 > 📌 目录里的 `perm/` `title/` `economy/` 虽然已不再是独立 jar（源码并入 `voidkit_essentials` /
 > `voidkit_display`），但**它们的配置与数据目录刻意保持不变** —— 升级到合并版后这些文件原地不动，
 > 不需要搬迁。
 
-> 改完配置执行 `/vk reload` 生效。
->
-> `reload` 会**重新读盘**的范围：内核配置、显示层（MOTD / TAB / 记分牌 / 聊天）、公告、菜单、
-> 称号、传送与家、清扫与性能、经济（开关与价格表）、权限数据（组 / 用户 / 设置）、管理接口。
-> 命令回执里也会列出这份清单。
->
-> 以下**不随 reload 变更**，属有意为之：
->
-> 1. **玩家余额**（`economy/accounts.json`）—— 运行数据，用游戏内 `/eco` 或网页面板改。
-> 2. **管理接口的 `bind` / `port`** —— 监听套接字已经绑好，改这两项要重启服务端
->    （`token` 与限流是每请求实时读的，`reload` 后立即生效）。
-> 3. 其它注释里明确写「仅启动期读取」的项。
+## 修改与重载
+
+- 修改配置后用 `/vk reload` 重读内核和已启用模块支持热重载的配置。用 `/vk features` 查看状态，`/vk features <id> on|off` 保存并重载开关，`core` 不可切换。仅启动时读取的设置需重启。
+- 修改权限文件后用 `/perm reload` 热加载。`perm/users.json` 的磁盘与内存变更按玩家、字段合并。冲突时核对日志和[待合并副本](../modules/perm.md)。
+- **玩家余额**保存在 `economy/accounts.json`，重载不会导入手改余额。用有权限的 `/eco give`、`/eco take` 或 `/eco set` 操作在线玩家。Hub 玩家详情没有余额编辑入口。
+- 修改 Web 的 `bind` 或 `port` 后重启服务端。令牌和限流设置可重载。
+- 从旧版集中配置升级前先备份。仅在对应拆分文件不存在时，系统尝试从旧配置迁移 MOTD、TAB、记分牌和聊天设置。缺失或不兼容的配置可能回退到默认值，请在副本中核对。
 
 ---
 
@@ -124,7 +119,7 @@ voidkit/
 | `placeholderPermission` | 允许在聊天里用 `%变量%` 的权限节点 |
 | `blockMuted` | 被禁言玩家发言是否直接拦下 |
 | `nameHover` | 鼠标悬停玩家名时的浮层（每项一行） |
-| `nameClick` | 点击玩家名做什么，如 `run:/tpa {name}` |
+| `nameClick` | `{message}` 前后的每个 `{name}` 都支持交互，点击动作如 `run:/tpa {name}` |
 
 常用占位符：`{name}` `{message}` `{world}` `%group%` `%prefix%` `%title%`
 `%level%` `%playtime%` `%ping%` `%health%` `%x% %y% %z%` `%online%` `%tps%`。
@@ -175,10 +170,11 @@ voidkit/
 | `maxBalance` | `1e9` | 余额上限 |
 | `payEnabled` | `true` | 是否允许转账 |
 | `payMin` | `0.01` | 单次转账下限 |
-| `payCooldownSeconds` | `0` | 转账冷却 |
+| `payCooldownSeconds` | `0` | 转账冷却秒数，默认关闭，重连保留剩余冷却，停服清除 |
+| `sellAllSkipHotbar` | `true` | 批量出售默认排除快捷栏 |
 | `taxPercent` | `0.0` | 转账手续费百分比 |
 
-`values.json` 是物品估值表，供 `/sell`、`/worth`、`/shop` 使用。
+`values.json` 中按精确 ID、物品标签、最长 ID 前缀（如 `minecraft:oak_*`）、可选稀有度回退的顺序估价。特殊物品即使有价也禁止出售。商店仅列出具体商品，详见[经济模块](../modules/economy.md)。
 
 ---
 
@@ -191,12 +187,12 @@ voidkit/
 | `announceChannel` | `chat` | 播报通道 |
 | `removeItems` / `removeXpOrbs` / `removeArrows` | `true` | 各类实体的处理开关 |
 | `maxTypes` | `45` | 垃圾桶最多保留多少种物品 |
-| `junkKeepLimit` | `512` | 垃圾物品每类保留上限 |
+| `junkKeepLimit` | `512` | 公共箱垃圾物品每类保留上限 |
 | `protectedItems` | — | **永不动**的贵重物白名单 |
 | `trashItems` | — | 优先淘汰的垃圾物 |
 | `maxPerSweep` | `20000` | 单轮处理实体数上限（防卡主线程） |
 
-垃圾桶的淘汰策略详见 [清扫与性能](../modules/utility.md)。
+个人箱仅本人可取，公共箱先到先得。正常停服保存，下一轮清扫开始时清空。保护与淘汰规则见 [清扫与性能](../modules/utility.md)。
 
 ---
 
@@ -204,10 +200,10 @@ voidkit/
 
 | 字段 | 默认 | 说明 |
 |---|---|---|
-| `bind` | `127.0.0.1` | 监听地址（**默认只本机**，安全） |
+| `bind` | `127.0.0.1` | 监听地址（默认仅本机） |
 | `port` | `8765` | 监听端口 |
 | `token` | 自动生成 | 访问令牌，用 `/vk token` 查看 |
 | `rateLimitPerSecond` | `30` | 每秒请求上限 |
 
 > ⚠️ 不要随便把 `bind` 改成 `0.0.0.0` 暴露到公网 —— 正确做法是让它只听 `127.0.0.1`，
-> 由本机的 [管理平台](../panel/) 去连它。
+> 仅向可信的本机管理工具提供令牌。[管理平台](../panel/) 暂停维护，保留兼容入口。

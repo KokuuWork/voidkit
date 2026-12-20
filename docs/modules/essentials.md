@@ -1,7 +1,7 @@
 # essentials（基础指令）
 
 ```
-mods/voidkit_essentials-0.1.0-beta.4+mc1.21.1-neoforge.jar
+mods/voidkit_essentials-0.1.0-beta.5+mc1.21.1-neoforge.jar
 ```
 
 Bukkit / Essentials 那一类「服务器基础指令」的 NeoForge 版：
@@ -9,7 +9,7 @@ Bukkit / Essentials 那一类「服务器基础指令」的 NeoForge 版：
 
 > 📦 本 jar 还**内含权限（[perm](./perm.md)）与经济（[economy](./economy.md)）**两个模块 ——
 > 它们的源码已并入本 jar，不再单独发布。功能与配置都没变；不需要的话，在 `features`
-> 里把 `permissions` / `economy` 开关关掉即可（见 [/vk features](../guide/commands.md)）。
+> 里把 `permissions` / `economy` 开关关掉即可（用 [`/vk features`](../guide/commands.md) 查看状态）。
 
 ## 功能模块
 
@@ -18,7 +18,7 @@ Bukkit / Essentials 那一类「服务器基础指令」的 NeoForge 版：
 | `homes` | 家（`/sethome` 等） | 开 |
 | `warps` | 公共传送点 | 开 |
 | `spawn` | 出生点 | 开 |
-| `back` | 回到死亡点 / 上次传送前 | 开 |
+| `back` | 返回最近记录的位置。死亡和传送共用一个返回点，旧记录可能被覆盖 | 开 |
 | `tpa` | 玩家互传 | 开 |
 | `teleport` | 管理传送（`/tphere` `/tpo` `/tpall`） | 开 |
 | `admin-tools` | 飞行 / 无敌 / 治疗 / 喂食 / 隐身 / 末影箱 / 工作台 / 查看背包 / 公告 / 禁言 | 开 |
@@ -31,6 +31,8 @@ Bukkit / Essentials 那一类「服务器基础指令」的 NeoForge 版：
 
 🟢 = 玩家命令（默认所有玩家可用，可用 `-节点` 关闭）｜🔴 = 管理命令（默认仅 OP / `voidkit.admin`）
 
+> `/return` 仅在未被占用时作为 `/back` 的兼容名注册。
+
 ### 家 · 传送 · 回城（🟢）
 
 | 命令 | 说明 | 节点 |
@@ -38,7 +40,7 @@ Bukkit / Essentials 那一类「服务器基础指令」的 NeoForge 版：
 | `/sethome [名字]` `/home [名字]` `/delhome <名字>` `/homes` | 家 | `voidkit.command.home` |
 | `/warps` `/warp <名字>` | 查看 / 前往传送点 | `voidkit.command.warp` |
 | `/spawn` | 回到出生点 | `voidkit.command.spawn` |
-| `/back` `/return` | 回到死亡点 / 上次传送前 | `voidkit.command.back` |
+| `/back` | 回到死亡点 / 上次传送前 | `voidkit.command.back` |
 | `/tpa <玩家>` `/tpahere <玩家>` `/tpaccept` `/tpdeny` `/tpacancel` | 玩家互传（请求自带可点按钮） | `voidkit.command.tpa` |
 
 ### 管理操作（🔴）
@@ -94,7 +96,7 @@ Bukkit / Essentials 那一类「服务器基础指令」的 NeoForge 版：
 | `voidkit.command.home` | 家 | 🟢 公开 |
 | `voidkit.command.warp` | `/warp` `/warps` | 🟢 公开 |
 | `voidkit.command.spawn` | `/spawn` | 🟢 公开 |
-| `voidkit.command.back` | `/back` `/return` | 🟢 公开 |
+| `voidkit.command.back` | `/back` | 🟢 公开 |
 | `voidkit.command.tpa` | 玩家互传 | 🟢 公开 |
 | `voidkit.command.info` | `/who` `/seen` `/playtime` `/tps` | 🟢 公开 |
 | `voidkit.command.hat` / `.enderchest` / `.workbench` | 玩家自助工具 | 🟢 公开 |
