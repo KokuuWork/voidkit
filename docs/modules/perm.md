@@ -1,10 +1,12 @@
 # 权限组与单人授权
 
-`permissions` 内置于 `voidkit_essentials`，依赖 `voidkit_core`。玩家用 `/perm` 查看自己，`/perm nodes` 查看节点，`/perm check <节点>` 追查判定。管理组和他人的权限需要管理员身份。用 `/perm help` 查看帮助。
+想让协管查记录，又不让他回滚或清空记录，可以给协管建一个组，只给这个组开放查询。每项权限都有一个名字，叫作权限节点。把节点授给组，组里的玩家就能按规则使用对应功能。
 
-## 给版主开放查询
+权限管理功能 `permissions` 随基础命令包 `voidkit_essentials` 提供，需要安装内核 `voidkit_core`。玩家输入 `/perm` 查看自己的权限信息，用 `/perm nodes` 查看节点列表，用 `/perm check <节点>` 查明允许或拒绝的原因。管理组和其他玩家需要管理员身份。输入 `/perm help` 查看帮助。
 
-用控制台或管理员账号执行。先确认 Alex 已在本服登录过。这里用附加组保留玩家原主组。
+## 让协管查询操作记录
+
+先确认 Alex 在本服登录过。用管理员账号逐行执行以下命令，在服务端控制台执行时去掉开头的斜杠。这里把协管组设为附加组，保留 Alex 原来的主组。
 
 ```text
 /perm create helper
@@ -16,7 +18,7 @@
 /perm user Alex
 ```
 
-安装 [Inspector](../audit/) `0.1.0-beta.3` 后，让非 OP 的 Alex 执行 `/perm check voidkit.inspector` 和 `/perm check voidkit.inspector.contents`。只授予上面的查询节点时，后者应拒绝，除非玩家另有授权。
+安装[操作审计（Inspector）](../audit/) `0.1.0-beta.3` 后，让没有管理员身份的 Alex 分别输入 `/perm check voidkit.inspector` 和 `/perm check voidkit.inspector.contents`。如果没有其他授权，第一次应允许查记录，第二次应拒绝查看库存。
 
 | 节点 | 允许的操作 |
 | --- | --- |
@@ -25,7 +27,7 @@
 | `voidkit.inspector.rollback` | 回滚相关操作 |
 | `voidkit.inspector.purge` | 清理历史记录 |
 
-需要只读库存时，保留查询节点，再执行 `/perm group helper add voidkit.inspector.contents`。用受支持的容器验证能查看、不能拿走物品，同时检查回滚和清库节点仍被拒绝。不要把 `voidkit.inspector.*` 给只读人员。
+如果还需要查看库存，保留查询权限，再执行 `/perm group helper add voidkit.inspector.contents`。在已验证支持的容器上确认协管能查看、不能拿走物品。分别检查回滚（`voidkit.inspector.rollback`）和清库（`voidkit.inspector.purge`）仍被拒绝。不要给只读人员授予 `voidkit.inspector.*`。
 
 ## 常用管理操作
 
@@ -45,14 +47,17 @@
 
 ## 为什么检查结果和预期不同
 
-1. `opBypass` 默认开启，原版权限等级至少 2 时直接放行。用非 OP 账号复核。
+1. 先核对测试账号。默认开启管理员绕过检查（`opBypass`），原版权限等级至少 2 时直接放行。用普通玩家账号复核。
 2. 先查个人常驻节点和未过期的临时节点，再查主组、附加组及祖先组。组按权重从高到低，首个命中的组决定结果。个人或单个组内部取最后一条匹配记录。
-3. 没有命中时，公开节点放行，其余使用 `defaultValue`，默认拒绝。`voidkit.admin` 可通过管理员检查，单独检查特定节点的命令仍需对应授权。
+3. 没有匹配记录时，公开节点放行，其余按 `defaultValue` 处理，默认拒绝。拥有 `voidkit.admin` 可以通过管理员检查，单独检查特定节点的命令仍需对应授权。
 
-主套件 `0.1.0-beta.6` 要求显式授予 Voidkit 子节点。例如 `voidkit.economy.balance` 不授予 `voidkit.economy.balance.others`。默认开启通配时，`voidkit.economy.*` 覆盖其子节点，`*` 覆盖全部。负节点仍可按前缀拒绝下级，排错时也要检查较短的拒绝规则。
+主套件 `0.1.0-beta.7` 要求显式授予具体的子节点。例如，给玩家 `voidkit.economy.balance` 只能让他查自己的余额和排行榜，查他人余额还要给 `voidkit.economy.balance.others`。默认开启通配符时，授予 `voidkit.economy.*` 会覆盖全部经济子节点，授予 `*` 会开放全部权限。拒绝规则可以按前缀限制下级节点，排错时也要检查较短的拒绝规则。
 
 ## 文件和默认组
 
-`voidkit/perm/settings.json` 控制 `defaultGroup`、`opBypass`、`defaultValue`、`wildcardEnabled` 和 `prefixFromHighestWeight`。最后一项默认开启，显示前后缀可能来自权重更高的附加组。
+调整默认组（`defaultGroup`）、管理员绕过检查（`opBypass`）、默认判定（`defaultValue`）和通配符开关（`wildcardEnabled`）时，编辑 `voidkit/perm/settings.json`。默认优先显示权重最高的组的前后缀（`prefixFromHighestWeight`），因此玩家显示的前后缀可能来自附加组。
 
-`groups.json` 保存组的 `permissions`、`parents`、`weight`、`prefix` 和 `suffix`。初始 `vip` 继承 `default` 并有 `voidkit.homes.limit.10`，`admin` 拥有 `*`。称号权限需要另行配置。`users.json` 按 UUID 保存主组、附加组、个人节点和临时节点。两个文件都位于 `voidkit/perm/`。日常调整优先用命令，手动编辑前先备份。
+日常调整优先用命令。要手动修改 `voidkit/perm/` 下的文件，请先备份。
+
+- 查看组权限（`permissions`）、父组（`parents`）、权重（`weight`）、前缀（`prefix`）和后缀（`suffix`），打开 `groups.json`。初始会员组 `vip` 继承 `default`，拥有 `voidkit.homes.limit.10`，称号权限需要另行配置。管理员组 `admin` 拥有 `*`。
+- 查看某个玩家的主组、附加组、个人节点和临时节点，在 `users.json` 中按玩家唯一标识（UUID）查找。

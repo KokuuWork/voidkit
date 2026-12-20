@@ -1,4 +1,4 @@
-# Guard 进服校验与人工核查
+# 反作弊与进服检查
 
 [下载 Guard 0.1.0-beta.2](https://github.com/KokuuWork/voidkit-guard-oss/releases/tag/0.1.0-beta.2) · [授权参考](../guide/permissions.md) · [反馈问题](https://github.com/KokuuWork/voidkit-guard-oss/issues)
 
@@ -7,7 +7,7 @@ Guard 支持 Forge 1.20.1、NeoForge 1.21.1 和 Forge 1.21.1。客户端报告�
 ## 安装并验证一次进服
 
 1. 在开服说明中列出启用的检查、采集范围、查阅人员和留存期限。涉及设备标识、扫描或截图时，提前说明并取得授权。
-2. 服务端安装对应的 `voidkit_core` 和 `voidkit_guard`。启用校验时，玩家客户端安装同一平台的 `voidkit_guard_client`。使用内置权限时配套主套件 0.1.0-beta.6。
+2. 服务端安装对应的 `voidkit_core` 和 `voidkit_guard`。启用校验时，玩家客户端安装同一平台的 `voidkit_guard_client`。使用内置权限时配套主套件 0.1.0-beta.7。
 3. 通过 `/guard status` 查运行状态。配置在 `voidkit/guard/config.json`，用 `/guard reload` 重读配置。先用管理员维护的整合包测试进服和重连。
 4. 查看 `/guard whitelist pending` 和 `/guard whitelist list`。自动学习产生待审项。对照可信文件核实后，才用 `/guard whitelist approve <modId>` 批准。
 

@@ -1,14 +1,16 @@
 # 版本与下载
 
-按服务端启动日志选择对应行。表内整包均为 [Voidkit 0.1.0-beta.6](https://github.com/KokuuWork/voidkit/releases/tag/0.1.0-beta.6) 预发布版。下载 ZIP 解压，按需取用五个服务端 JAR。独立组件需另行下载。
+按服务端启动日志选择对应行。Forge 与 NeoForge 使用 [Voidkit 0.1.0-beta.7](https://github.com/KokuuWork/voidkit/releases/tag/0.1.0-beta.7) 预发布版。下载 ZIP 解压，按需取用五个服务端 JAR。独立组件需另行下载。
 
 | 服务器 | Java | 主套件 | Inspector 与 Guard | 维护状态 |
 |---|---|---|---|---|
-| Forge 1.20.1 | 17 | [Forge 1.20.1 ZIP](https://github.com/KokuuWork/voidkit/releases/download/0.1.0-beta.6/voidkit-0.1.0-beta.6%2Bmc1.20.1-forge.zip) | 有对应版本 | 优先维护 |
-| NeoForge 1.21.1 | 21 | [NeoForge 1.21.1 ZIP](https://github.com/KokuuWork/voidkit/releases/download/0.1.0-beta.6/voidkit-0.1.0-beta.6%2Bmc1.21.1-neoforge.zip) | 有对应版本 | 优先维护 |
-| Forge 1.21.1 | 21 | [Forge 1.21.1 ZIP](https://github.com/KokuuWork/voidkit/releases/download/0.1.0-beta.6/voidkit-0.1.0-beta.6%2Bmc1.21.1-forge.zip) | 有对应版本 | 兼容维护 |
-| NeoForge 1.20.1 | 17 | [NeoForge 1.20.1 ZIP](https://github.com/KokuuWork/voidkit/releases/download/0.1.0-beta.6/voidkit-0.1.0-beta.6%2Bmc1.20.1-neoforge.zip) | 未提供 | 兼容维护 |
-| Fabric 1.21.1 | 21 | [Fabric 1.21.1 ZIP](https://github.com/KokuuWork/voidkit/releases/download/0.1.0-beta.6/voidkit-0.1.0-beta.6%2Bmc1.21.1-fabric.zip) | 未提供 | 暂停维护 |
+| Forge 1.20.1 | 17 | [Forge 1.20.1 ZIP](https://github.com/KokuuWork/voidkit/releases/download/0.1.0-beta.7/voidkit-0.1.0-beta.7%2Bmc1.20.1-forge.zip) | 有对应版本 | 优先维护 |
+| NeoForge 1.21.1 | 21 | [NeoForge 1.21.1 ZIP](https://github.com/KokuuWork/voidkit/releases/download/0.1.0-beta.7/voidkit-0.1.0-beta.7%2Bmc1.21.1-neoforge.zip) | 有对应版本 | 优先维护 |
+| Forge 1.21.1 | 21 | [Forge 1.21.1 ZIP](https://github.com/KokuuWork/voidkit/releases/download/0.1.0-beta.7/voidkit-0.1.0-beta.7%2Bmc1.21.1-forge.zip) | 有对应版本 | 兼容维护 |
+| NeoForge 1.20.1 | 17 | [NeoForge 1.20.1 ZIP](https://github.com/KokuuWork/voidkit/releases/download/0.1.0-beta.7/voidkit-0.1.0-beta.7%2Bmc1.20.1-neoforge.zip) | 未提供 | 兼容维护 |
+| Fabric 1.21.1 | 21 | [Fabric 1.21.1 · beta.6](https://github.com/KokuuWork/voidkit/releases/download/0.1.0-beta.6/voidkit-0.1.0-beta.6%2Bmc1.21.1-fabric.zip) | 未提供 | 暂停维护 |
+
+新服请看[中文预设](./starter.md)，升级请看[如何保留原配置](./install.md#升级已有服务器)。Fabric 与网页面板暂停维护，保留在 [0.1.0-beta.6 发布页](https://github.com/KokuuWork/voidkit/releases/tag/0.1.0-beta.6)。
 
 ## 独立组件
 

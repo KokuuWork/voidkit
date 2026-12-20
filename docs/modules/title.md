@@ -1,6 +1,8 @@
 # 佩戴和管理称号
 
-`titles` 随 `voidkit_display` 提供，需要 `voidkit_core`。默认开放入口 `voidkit.command.title`。需要按组发称号时，再启用 Essentials 的[权限管理](./perm.md)。
+想让玩家名字旁显示“萌新”，让玩家输入 `/vtitle set newbie`，再发一句聊天消息看效果。服主也可以给建筑师单独发称号，或允许指定玩家自己写称号。
+
+安装内核 `voidkit_core` 和展示包 `voidkit_display` 即可使用称号功能 `titles`。玩家默认拥有入口权限 `voidkit.command.title`。要用下面的命令按组授权，还要安装基础命令包 `voidkit_essentials` 并开启[权限管理](./perm.md)。
 
 ## 玩家换称号
 
@@ -10,7 +12,7 @@
 
 优先使用 `/vtitle`。仅当服务器没有占用 `/title` 时，模组才会注册该别名。
 
-## 给建筑组发称号
+## 给个人或整组玩家发称号
 
 默认称号有 `newbie`、`vip`、`builder`、`admin`。后三个分别检查 `voidkit.title.vip`、`voidkit.title.builder`、`voidkit.title.admin`。组名和称号 ID 相同也需要授予相应节点。
 
@@ -27,11 +29,15 @@
 
 管理员执行 `/perm user Alex add voidkit.title.custom` 后，Alex 可以输入 `/vtitle custom 探险家`。用 `/vtitle custom clear` 清除自定义文字。有效的自定义文字优先显示。
 
-`voidkit/title/titles.json` 的 `custom` 控制自定义规则。`enabled` 默认开启，`permission` 指定所需节点，`maxLength` 默认 8 格，常见汉字每个占 2 格。`allowedPattern` 限制字符，`allowColors` 默认关闭，`colorCode` 默认 `&f`。输入被拒时先用三个汉字验证，再检查宽度和允许字符。
+要限制玩家能写什么，打开 `voidkit/title/titles.json`，找到 `custom`。
+
+- 自定义称号默认开启（`enabled`），所需权限填在 `permission` 中。
+- 长度上限（`maxLength`）默认 8 格，常见汉字每个占 2 格。输入被拒时先试三个汉字，再检查长度和允许的字符（`allowedPattern`）。
+- 默认不允许玩家自行加颜色（`allowColors`），默认颜色代码（`colorCode`）为 `&f`。
 
 ## 新增固定称号
 
-把下面的 `guide` 条目加入同一文件的 `titles` 对象，保留现有称号。`weight` 用于排序，`icon` 使用物品注册 ID，`permission` 留空表示无需额外称号权限。
+要增加“向导”，把下面的 `guide` 条目加入同一文件的 `titles` 对象，保留现有称号。用 `weight` 调整排序，在 `icon` 填物品注册 ID。如果所有玩家都能佩戴，把 `permission` 留空即可。
 
 ```json
 {

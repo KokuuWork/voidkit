@@ -1,10 +1,10 @@
-# Hub 管理面板
+# 网页管理面板
 
 Hub 暂停维护。本页供已有部署核对连接。仅使用游戏内命令时可以省略 Hub 和 `voidkit_web`。
 
 ## 在本机连接一台服
 
-1. 从[主套件发布页](https://github.com/KokuuWork/voidkit/releases/tag/0.1.0-beta.6)选择对应系统的程序。提供 Windows x64、Linux x64 和 macOS ARM64。
+1. 从[面板下载页](https://github.com/KokuuWork/voidkit/releases/tag/0.1.0-beta.6)选择对应系统的程序。提供 Windows x64、Linux x64 和 macOS ARM64。
 2. 服务端安装 Core 与 Web，按[管理接口说明](../modules/web.md)核对 `vk api`、健康检查和服务器访问令牌。
 3. 在独立目录启动 Hub。下面是 Windows PowerShell 的本机示例，已有部署应使用原数据目录。
 

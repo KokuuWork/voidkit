@@ -1,6 +1,6 @@
 # Voidkit 二次开发指南
 
-本指南以主套件 `0.1.0-beta.6` 为准。准备开服的服主请按[安装指南](../guide/install.md)选择与 Minecraft 和加载器匹配的发布包，解压后把需要的模组放进服务端 `mods/`。只改权限、指令开关或提示文字时，先看[配置说明](../guide/config.md)和[权限节点](../guide/permissions.md)，无需安装开发工具。
+本指南以主套件 `0.1.0-beta.7` 为准。准备开服的服主请按[安装指南](../guide/install.md)选择与 Minecraft 和加载器匹配的发布包，解压后把需要的模组放进服务端 `mods/`。只改权限、指令开关或提示文字时，先看[配置说明](../guide/config.md)和[权限节点](../guide/permissions.md)，无需安装开发工具。
 
 修改 Kotlin 源码的开发者可以先构建原样代码，在测试服确认命令可用，再做一次小改动。下文使用 Windows PowerShell，命令在对应源码根目录执行。
 
@@ -12,7 +12,7 @@
 |---|---|---|
 | `core` | `voidkit_core` | `core/api/Feature.kt` 定义回调，`core/core/PluginRegistry.kt` 管理注册与重载，`core/feature/CoreFeature.kt` 提供 `/vk` |
 | `essentials` | `voidkit_essentials` | `essentials/` 负责家、传送和管理命令，`perm/` 负责权限，`economy/` 负责余额和估价 |
-| `display` | `voidkit_display` | `display/` 负责聊天、菜单和记分牌，`title/` 负责称号 |
+| `display` | `voidkit_display` | `display/` 负责聊天、菜单和记分板，`title/` 负责称号 |
 | `utility` | `voidkit_utility` | `utility/VoidkitUtility.kt` 注册清理与性能功能 |
 | `web` | `voidkit_web` | `web/VoidkitWeb.kt` 注册远程 API，检查 HTTP 服务时从这里进入 |
 
@@ -42,10 +42,10 @@ Get-ChildItem .\build\dist
 Get-ChildItem .\essentials\build\libs
 ```
 
-单元测试报告在 `essentials/build/reports/tests/test/index.html`。完整构建的压缩包为 `build/dist/voidkit-0.1.0-beta.6+mc1.21.1-neoforge.zip`。用 JDK 自带的工具检查压缩包内容。
+单元测试报告在 `essentials/build/reports/tests/test/index.html`。完整构建的压缩包为 `build/dist/voidkit-0.1.0-beta.7+mc1.21.1-neoforge.zip`。用 JDK 自带的工具检查压缩包内容。
 
 ```powershell
-jar tf .\build\dist\voidkit-0.1.0-beta.6+mc1.21.1-neoforge.zip
+jar tf .\build\dist\voidkit-0.1.0-beta.7+mc1.21.1-neoforge.zip
 ```
 
 ## 在测试服确认改动
