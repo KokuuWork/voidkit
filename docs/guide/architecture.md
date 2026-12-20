@@ -1,104 +1,21 @@
-# 架构
+# 每个模组负责什么
 
-## 一句话
+## 从文件找到功能
 
-**插件 → 只依赖 `core.api` → 只依赖 `core.platform` → 加载器（NeoForge）。**
+`mods/` 决定服务器加载哪些模块，`/vk features` 列出已注册的功能及其开关，`voidkit/` 保存配置和运行数据。一个 JAR 可以登记多项功能，一个功能也可以使用单独的数据目录。
 
-## 分层
+| 要调整的内容 | 所属 JAR | 从哪里入手 |
+|---|---|---|
+| 全局开关与玩家档案 | `voidkit_core` | [核心](../modules/core.md) |
+| 传送、家、权限与余额 | `voidkit_essentials` | [基础命令](../modules/essentials.md) · [授权](../modules/perm.md) · [账目](../modules/economy.md) |
+| 菜单、聊天、称号与公告 | `voidkit_display` | [显示](../modules/display.md) · [称号](../modules/title.md) |
+| 清扫和性能检查 | `voidkit_utility` | [运维](../modules/utility.md) |
+| HTTP 管理接口 | `voidkit_web` | [接口与鉴权](../modules/web.md) |
 
-```
-                    ┌────────────────────────────────┐
-                    │      浏览器 / 服主              │
-                    └───────────────┬────────────────┘
-                                    │ HTTP
-                    ┌───────────────▼────────────────┐
-                    │  VoidkitHub（Go 单二进制，多服） │
-                    └───────┬───────────┬────────────┘
-                            │           │
-                    ┌───────▼──┐   ┌────▼────────┐
-                    │ 游戏服 A  │   │ 游戏服 B ... │  ← 各装 voidkit_core + 所需插件
-                    └───────┬──┘   └────┬────────┘
-                            │           │
-              ┌─────────────▼───────────▼─────────────┐
-              │            voidkit_core（内核）        │
-              │   core.api（契约层 · 稳定）             │
-              │   core.platform（适配层 · 按加载器重写） │
-              │   net.minecraft.* / net.neoforged.*    │
-              └───────────────────────────────────────┘
-```
+## 排查一次权限问题
 
-- **`core.api`（契约层，稳定）**：跨平台跨版本一行不改。插件只用它，
-  **绝不 import 加载器类**。
-- **`core.platform`（适配层，唯一大改点）**：收口「每个平台都不一样」的东西 ——
-  事件总线、假玩家判定、`@Mod` 入口、游戏目录、物品组件。
-- **关键认知**：`net.minecraft.*` 是 Mojang 原版类，NeoForge / Forge / Fabric
-  **同包同名**，**不用抽象**；只有 `net.neoforged.*` / `net.fabricmc.*`
-  （加载器 API）要收口。
+例如「能看记录，却看不到库存」。先在 `/vk features` 确认 `inspector`，用 `/coi here` 指向一个已加载的普通木桶，然后核对 `voidkit.inspector` 和 `voidkit.inspector.contents`。最后检查[容器类型和过滤规则](../audit/containers.md)。无需重装主套件或删除数据库。
 
-> **移植 = 只重写 `platform/xxx/`，`core.api` 与全部插件零改动。**
+## 改完需要重启吗
 
-## 内核不认识任何业务概念
-
-内核**不认识**「家」「传送点」「权限组」「称号」「经济」。它只提供这几样：
-
-- 插件契约与生命周期（`Feature`）
-- 跨插件服务注册表（`VoidkitServices`）
-- 数据存储、文本/颜色解析、变量系统、实体与传送工具
-- 一个纯数据的 HTTP 路由登记表（`ApiRouter`）—— **内核里没有一行 HTTP 代码**
-
-由此得到：
-
-- **少一个插件不会让整套崩掉** —— 每个服务都有保守的兜底实现。
-- **插件之间零编译依赖** —— 通过 `VoidkitServices` 通信，卸载任意插件不影响其它插件编译。
-- **可以按需分配** —— 只想要基础指令就装 `core` + `essentials`。
-
-## core 内部结构
-
-```
-core/src/main/kotlin/org/voidkit/core/
-├── api/          契约：Feature、VoidkitServices、ApiRouter、VoidkitServer、
-│                 ServerLifecycleListener、PermissionProvider、EconomyProvider、
-│                 VEvents（平台无关事件）、VItems（物品访问）…
-├── platform/     适配层：Platform 接口 + Platforms 单例 + neoforge/ 实现
-├── config/       配置：VoidkitConfig、ConfigComments、ConfigEditor、LegacyConfig
-├── core/         PluginRegistry（插件系统唯一入口）、CoreServices
-├── data/         DataStore、PlayerProfile、GlobalData、JoinLog、IpRecord
-├── entity/       EntityTools
-├── event/        ServerLifecycle
-├── feature/      CoreFeature、PlayerTrackingFeature
-├── placeholder/  PlaceholderRegistry（%变量%）
-├── teleport/     Teleports
-└── util/         Broadcast、CommentedJson、ConfigFiles、Msg、Placeholders、Text
-```
-
-## 关键设计决策
-
-1. **低耦合（最高原则）**：每个组件只依赖一个 core，**core + 任意组件都能单独运行**。
-2. **构造期零 IO**：配置读取一律推迟到 `ServerAboutToStartEvent` ——
-   几百个 mod 并行加载时，构造期做一次文件 IO 会直接拖长启动关键路径。
-3. **内核无 HTTP**：各模块只往 `ApiRouter`（纯数据登记表）挂路由，由 web 插件消费。
-4. **零 mixin**：全部走事件监听 —— 这是整合包兼容性的关键纪律。
-5. **平台层收口两类差异**：加载器差异（NeoForge ↔ Fabric）+ 版本差异
-   （1.20.1 的 NBT vs 1.21.1 的 DataComponent）。
-6. **审计的线程模型**。服务器线程读取容器槽位、序列化物品并执行部分过滤。后台线程批量写入 SQLite 和处理历史查询。队列满时可能丢弃记录。容器大小和模组物品状态会影响主线程耗时。
-
-
-## 大型整合包兼容性
-
-主要目标环境是**几百个 mod 的重度整合包**（已在 165 mod 的 SkyExplorer 实测）。为此：
-
-- **零 mixin** —— 不与整合包里已有的 mixin mod 争抢类改写
-- **mod 构造期零 IO** —— 避免拖长启动关键路径
-- **不使用连字符作为 modId** —— NeoForge 校验 `^[a-z][a-z0-9_]{1,63}$`
-- **不做侵入性写入** —— 例如 MOTD 默认**不会**改写 `server.properties`
-- **周期性任务默认保守**，全部可配可关
-
-## 技术栈
-
-| 层 | 选型 |
-|---|---|
-| 语言 | Kotlin 2.1 |
-| 加载器 | NeoForge 21.1.x（MC 1.21.1） |
-| 构建 | Gradle 8 + JDK 21 |
-| 审计存储 | 嵌入式 SQLite（jarJar） |
-| 管理平台 | Go 单二进制 |
+支持重载的开关和文案可按[配置说明](./config.md)调整。更换 JAR、数据库路径或网络监听设置时安排停服。独立组件的数据库要和世界一起备份。开发入口见[源码结构](../dev/)。

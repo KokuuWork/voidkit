@@ -1,49 +1,36 @@
-# Voidkit 0.1.0-beta.6 发布说明
+# 当前发布版本
 
-本版本完成了一轮跨版本缺陷修复和实际起服验证。当前主要维护目标是 Forge 1.20.1 与 NeoForge 1.21.1，同时保留 Forge 1.21.1 和 NeoForge 1.20.1 的兼容包。
+| 组件 | 下载 | 适用范围 |
+|---|---|---|
+| [Voidkit](../guide/versions.md) | [0.1.0-beta.8](https://github.com/KokuuWork/voidkit/releases/tag/0.1.0-beta.8) | 四个 Forge 与 NeoForge 平台的主套件压缩包 |
+| [Inspector](../audit/) | [0.1.0-beta.3](https://github.com/KokuuWork/voidkit-inspector/releases/tag/0.1.0-beta.3) | 三个服务端 JAR，按平台选一个 |
+| [Guard](../anticheat/) | [0.1.0-beta.2](https://github.com/KokuuWork/voidkit-guard-oss/releases/tag/0.1.0-beta.2) | 三个平台各有服务端与客户端 |
 
-**权限升级提醒**　0.1.0-beta.6 修复了普通授权可能连带开放子节点的问题。使用内置权限的服务器请更新 `voidkit_essentials` 和同版主套件。升级后用非 OP 账号核对 `/perm check voidkit.inspector.rollback` 和 `/perm check voidkit.inspector.purge`。只负责查询的账号应显示无权限。检查组继承、临时权限和显式通配，避免给查询人员授权 `*` 或整个模块。
+## beta.8 更新了什么
 
-这是测试版。升级前请停服并备份世界、整个 `voidkit/` 目录、旧模组和配置文件。先在副本中检查玩家余额、权限、位置、物品和审计记录。
+- 可以把系统提示里的 `[Voidkit]` 换成自己的服名，也可以隐藏。旧服默认保持原样。按[图文教程](../guide/config.md#换掉消息前面的名字)改好 `messagePrefix`，执行 `/vk reload`，再用 `/balance` 看效果。聊天中玩家的组名前缀仍由权限组管理。
+- 修复传送请求中玩家名、正文和按钮被划线的问题。传送方向保持不变。对方接受后，`/tpa Alex` 是你去找 Alex，`/tpahere Alex` 是让 Alex 来找你。
+- [上一版 beta.7](https://github.com/KokuuWork/voidkit/releases/tag/0.1.0-beta.7) 的四个安装包仍可下载。升级时保留原来的 `voidkit/` 文件夹，一起替换已安装的主套件模块。不要混装两个版本。
 
-## 服务端整包
+## 新服中文预设与旧服升级
 
-| 服务端 | Java | 下载 |
-|---|---:|---|
-| Forge 1.20.1 | 17 | [voidkit-0.1.0-beta.6+mc1.20.1-forge.zip](https://github.com/KokuuWork/voidkit/releases/download/0.1.0-beta.6/voidkit-0.1.0-beta.6%2Bmc1.20.1-forge.zip) |
-| NeoForge 1.20.1 | 17 | [voidkit-0.1.0-beta.6+mc1.20.1-neoforge.zip](https://github.com/KokuuWork/voidkit/releases/download/0.1.0-beta.6/voidkit-0.1.0-beta.6%2Bmc1.20.1-neoforge.zip) |
-| Forge 1.21.1 | 21 | [voidkit-0.1.0-beta.6+mc1.21.1-forge.zip](https://github.com/KokuuWork/voidkit/releases/download/0.1.0-beta.6/voidkit-0.1.0-beta.6%2Bmc1.21.1-forge.zip) |
-| NeoForge 1.21.1 | 21 | [voidkit-0.1.0-beta.6+mc1.21.1-neoforge.zip](https://github.com/KokuuWork/voidkit/releases/download/0.1.0-beta.6/voidkit-0.1.0-beta.6%2Bmc1.21.1-neoforge.zip) |
-| Fabric 1.21.1 | 21 | [voidkit-0.1.0-beta.6+mc1.21.1-fabric.zip](https://github.com/KokuuWork/voidkit/releases/download/0.1.0-beta.6/voidkit-0.1.0-beta.6%2Bmc1.21.1-fabric.zip) |
+主套件 0.1.0-beta.8 为新服生成中文玩家列表、记分板、服务器列表介绍和聊天样式。默认玩家组明确列出十项常用权限。直接查看[新服预设](../guide/starter.md)、[记分板生成器](../guide/scoreboard.md)和[玩家列表教程](../guide/tab.md)。
 
-Fabric 1.21.1 已完成最后一次修复同步和构建验证，需要 Fabric API。该版本发布后暂停继续开发。Fabric 1.20.1 暂不维护。
+已有服务器保留自己的显示、权限和配置。读取出错时保留原文件，请按日志修复后再继续运行，避免临时数据丢失。升级前做好离线备份。Fabric 和网页面板保留在 [0.1.0-beta.6](https://github.com/KokuuWork/voidkit/releases/tag/0.1.0-beta.6)。
 
-## 本轮修复
+## 这次测试了哪些升级场景
 
-- 修复双向传送、TPA-here、补偿令牌和过期请求的目标方向错误。
-- 修复权限合并、临时权限边界、经济金额舍入和物品保护逻辑。
-- 修复清扫、垃圾桶和恢复数据按玩家隔离的问题。
-- Inspector 增加物品状态前后快照，兼容模组物品的 NBT 与数据组件，并保留旧数据库记录。
-- Inspector 回滚只处理已验证的普通物品状态，机器、容器和状态不明的物品会跳过并保留原物品。
-- Guard 修复白名单审核、随机哈希盐、深扫默认范围、截屏请求和失败处置逻辑。
-- Forge 1.20.1 在关闭 Guard 后允许未安装 Guard 客户端的玩家完成连接，Guard 开启时仍会执行客户端校验。
-- Hub 修复接口错误处理、鉴权边界、服务器空状态展示和窄屏导航布局。
+- Forge 和 NeoForge 的 1.20.1、1.21.1 四种组合都在隔离目录中加载了在 beta.7 上运行过的自定义配置。经过重载、保存和两次启动，每种组合核对的 18 份原文件内容一致。故意写坏的记分板文件也没有被默认配置替换。
+- Forge 1.20.1、Forge 1.21.1 和 NeoForge 1.21.1 还一起加载了 Inspector beta.3 和 Guard beta.2。使用 Inspector beta.2 的测试数据库副本，启动和重载后，三份数据库共 49 条历史事件与升级前一致。联测期间 Guard 校验保持关闭。另检查了中文前缀、隐藏前缀、通过管理接口修改和恢复默认值。
+- 这些结果只覆盖测试样本。正式升级时仍需[备份并在副本上核对](../guide/install.md#升级已有服务器)。
 
-## 数据兼容
+## Inspector beta.3 的容器查询与物品名称
 
-JSON、SQLite 和旧版本目录会按原路径读取。升级不会自动删除或覆盖旧记录。涉及数据库结构的变更会保留未知字段。生产服升级前仍应保留可恢复的完整备份。
+- 用 `/coi here` 查准星指向的方块。首排分开查看开箱、取出、放入和当前库存，底部支持刷新、翻页和发送到聊天栏。
+- 物品、方块和实体名称使用客户端翻译。聊天栏可悬停查看详情、点击名称复制注册 ID。
+- 修复精妙存储钻石桶缺少开箱与存取记录的问题。新增两种 Mekanism 机器的物品槽适配。另验证农夫乐事橱柜和 Iron Chests，详见[容器实测清单](../audit/containers.md)。
+- `voidkit.inspector.contents` 控制只读库存。现有审计数据继续使用，升级前缺失的存取操作无法补录。模组容器不开放自动补物。
 
-Inspector 的回滚是经过预览和安全过滤的操作。它不会强制把未知机器状态写回世界，也不能替代世界备份。
+## 部署检查
 
-## 组件下载
-
-- [VoidkitInspector](https://github.com/KokuuWork/voidkit-inspector/releases/tag/0.1.0-beta.2)
-- [VoidkitGuard](https://github.com/KokuuWork/voidkit-guard-oss/releases/tag/0.1.0-beta.2)
-
-Guard 服务端和客户端包必须使用同一 Minecraft 版本与加载器。关闭 Guard 后执行 `guard reload`，再让新连接进入，才能应用新的会话策略。
-
-## 维护状态
-
-Forge 1.20.1 与 NeoForge 1.21.1 继续作为主要维护线。Forge 1.21.1 与 NeoForge 1.20.1 保持兼容修复。
-
-Fabric 已完成最后维护并暂停开发。Hub 已完成最后一次前端与接口收尾并暂停开发。旧 Hub 说明仍保留，后续开发精力集中在游戏内模块、Inspector 和 Guard。
+主套件各模块取自同一平台的 ZIP。优先维护 Forge 1.20.1 和 NeoForge 1.21.1。Fabric 和 Hub 已暂停维护。使用内置权限时，按[权限节点说明](../guide/permissions.md)测试普通账号和管理员账号。升级与退回均按[安装指南](../guide/install.md)保护原有玩家数据。

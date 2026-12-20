@@ -1,209 +1,279 @@
-# 配置文件
+<div id="配置文件" class="vk-bookmark"></div>
 
-首次启动后，`voidkit/` 会出现在**服务端根目录**下：
+# 修改服务器设置
 
-```
-voidkit/
-├── core/
-│   ├── config.json          内核：语言 / 模块开关 / 世界名 / 追踪 / 落盘间隔
-│   └── data/                玩家档案、上下线日志
-├── display/
-│   ├── motd.json            MOTD（可配多套轮换）
-│   ├── tab.json             TAB 顶栏 / 底栏
-│   ├── scoreboard.json      记分牌（可按权限切换多套）
-│   ├── chat.json            聊天栏格式、悬停浮层、点击动作
-│   ├── announce.json        公告框线 / 通道 / 轮播
-│   └── menu.json            菜单与物品绑定
-├── perm/
-│   ├── groups.json          权限组树
-│   ├── users.json           玩家级覆盖
-│   └── settings.json        全局设置
-├── title/
-│   └── titles.json          称号定义
-├── essentials/
-│   ├── config.json          家上限 / TPA / back / 传送冷却
-│   └── commands.json        要停用的命令简写
-├── economy/
-│   ├── config.json          货币名 / 初始余额 / 转账手续费
-│   ├── values.json          物品估值表（/sell、/worth）
-│   └── accounts.json        账户余额
-├── utility/
-│   ├── clearlag.json        清扫间隔 / 通道 / 垃圾桶规则
-│   └── perf.json            TPS·MSPT 阈值 / 区块热点 / 干预开关
-└── web/
-    └── config.json          管理 API 监听地址与令牌
-```
+想换服名、改传送时间，或给物品定价？从下表找到要改的地方。路径从放着 `server.properties` 的服务端文件夹开始，先打开里面的 `voidkit` 文件夹。
 
-目录按模块划分，实际文件取决于已安装和启用的模块。修改前先备份，并区分配置文件和运行数据。
-
-> 📌 目录里的 `perm/` `title/` `economy/` 虽然已不再是独立 jar（源码并入 `voidkit_essentials` /
-> `voidkit_display`），但**它们的配置与数据目录刻意保持不变** —— 升级到合并版后这些文件原地不动，
-> 不需要搬迁。
-
-## 修改与重载
-
-- 修改配置后用 `/vk reload` 重读内核和已启用模块支持热重载的配置。用 `/vk features` 查看状态，`/vk features <id> on|off` 保存并重载开关，`core` 不可切换。仅启动时读取的设置需重启。
-- 修改权限文件后用 `/perm reload` 热加载。`perm/users.json` 的磁盘与内存变更按玩家、字段合并。冲突时核对日志和[待合并副本](../modules/perm.md)。
-- **玩家余额**保存在 `economy/accounts.json`，重载不会导入手改余额。用有权限的 `/eco give`、`/eco take` 或 `/eco set` 操作在线玩家。Hub 玩家详情没有余额编辑入口。
-- 修改 Web 的 `bind` 或 `port` 后重启服务端。令牌和限流设置可重载。
-- 从旧版集中配置升级前先备份。仅在对应拆分文件不存在时，系统尝试从旧配置迁移 MOTD、TAB、记分牌和聊天设置。缺失或不兼容的配置可能回退到默认值，请在副本中核对。
-
----
-
-## core/config.json
-
-| 字段 | 说明 |
+| 我想做什么 | 去哪里改 |
 |---|---|
-| `language` | 界面语言 `zh_cn`（默认）/ `en_us`，词表在 `voidkit/lang/` |
-| `features` | 模块开关。键是模块 id，值 `false` 表示停用 |
-| `worldNames` | 维度显示名（`%world%` 变量用），支持 `&` 颜色码 —— 见下 |
-| `recordIps` | 是否记录玩家 IP 历史 |
-| `maxJoinLogEntries` | 上下线日志最多保留多少条 |
-| `autoSaveSeconds` | 玩家档案自动落盘的兜底间隔（秒） |
+| 把消息前的 `[Voidkit]` 换成服名 | [自定义消息前缀](#换掉消息前面的名字) |
+| 换服名、改屏幕右侧的文字 | [自定义记分板](./scoreboard.md) |
+| 改按键展开的在线名单 | [自定义玩家列表](./tab.md) |
+| 调整家的数量和传送冷却 | [家与传送](#设置家的数量和传送冷却) |
+| 给玩家分组或开放命令 | [权限与分组](#给玩家分组和授权) |
+| 改聊天格式、菜单、公告和称号 | [外观和菜单](#修改聊天与菜单) |
+| 改初始金币、转账手续费、物品价格 | [金币与交易](#设置金币和转账手续费) |
+| 找回掉落物、排查卡顿 | [清扫与性能](#安排清扫和找回物品) |
+| 查询箱子、设置进服检查 | [容器审计](../audit/) · [反作弊](../anticheat/) |
 
-### worldNames：给世界起中文名
+第一次开服可以直接用[中文预设](./starter.md)。已有服务器升级请先看[如何保留原来的配置和存档](./install.md#升级已有服务器)。
 
-```jsonc
-"worldNames": {
-  // 完整维度 ID 或只写路径都可以；值支持 & 颜色码
-  "minecraft:overworld": "&a主世界",
-  "minecraft:the_nether": "&c下界",
-  "minecraft:the_end": "&5末地",
-  // 模组维度照写自己的 ID
-  "twilightforest:twilight_forest": "&d暮色森林"
+<div id="修改配置并确认生效" class="vk-bookmark"></div>
+
+## 第一次改配置
+
+1. **先复制一份原文件。** 例如要改传送冷却，打开 `voidkit/essentials/`，把 `config.json` 复制到备份目录。
+2. **只改需要的值。** 用文本编辑器搜索 `teleportCooldownSeconds`，把后面的数字 `0` 改成 `10`。保留英文引号、逗号和括号，用 UTF-8 保存。`true` 表示开启，`false` 表示关闭，数字和开关都不用加引号。
+3. **让服务器重新读取。** 管理员在游戏里输入 `/vk reload`。在控制台输入时去掉开头的斜杠。若提示读取失败，按报错中的路径检查文件，或恢复备份后重新执行。
+4. **进游戏验证。** 先用 `/sethome base` 设一个家。回家成功后，10 秒内再次执行 `/home base` 应提示等待。恢复原值 `0` 并重载即可取消冷却。
+
+下文的代码块只展示相关设置。**不要用一段示例覆盖整份已有配置**。玩家档案和余额属于运行数据，请用游戏内的命令管理。`/vk save` 只负责核心数据，不能替代完整备份。
+
+<div id="core-config-json" class="vk-bookmark"></div>
+
+## 开关功能和自动保存
+
+打开 `voidkit/core/config.json`。想临时隐藏记分板，也可以在游戏里执行 `/vk features scoreboard off`，重新开启用 `/vk features scoreboard on`。这两个命令会保存设置。`/vk features` 可以查看当前开启了哪些功能。
+
+```json
+{
+  "language": "zh_cn",
+  "features": {
+    "scoreboard": true,
+    "chat-format": true
+  },
+  "recordIps": false,
+  "autoSaveSeconds": 300
 }
 ```
 
-- 匹配顺序：**完整 ID → 路径简写（`overworld`）→ 维度路径原文**。
-- 没配到的维度回退显示路径原文，不会留空或显示 `%world%`。
-- 空 `{}` 合法，表示全部按路径原文显示。
+| 新配置默认值与作用 | 字段 |
+| --- | --- |
+| 默认 `zh_cn`，也可用 `en_us` | `language` |
+| 按功能 ID 覆盖默认状态。用 `true` 开启，`false` 关闭 | `features` |
+| 默认 `true`。示例关闭 IP 记录，不会删除已有历史 | `recordIps` |
+| 上下线日志条数上限，默认 20000 | `maxJoinLogEntries` |
+| 自动保存间隔，默认 300 秒 | `autoSaveSeconds` |
 
----
+需要查每个功能对应的英文名称时，打开[模块对照表](../modules/)。
 
-## essentials/config.json
+### 换掉消息前面的名字
 
-| 字段 | 默认 | 说明 |
-|---|---|---|
-| `defaultHomeLimit` | `3` | 默认家的数量上限 |
-| `maxHomes` | `32` | 权限能给到的最高上限 |
-| `tpaEnabled` | `true` | 是否允许玩家互传 |
-| `tpaTimeoutSeconds` | `60` | TPA 请求超时 |
-| `backEnabled` | `true` | `/back` 是否可用 |
-| `teleportCooldownSeconds` | `0` | 传送冷却（秒） |
+从主套件 `0.1.0-beta.8` 开始，你可以给原来带 `[Voidkit]` 的系统提示换上服名。旧服升级后默认保持原样。还在用 beta.7 或更早版本的服主请先[备份并升级](./install.md#升级已有服务器)。
 
-家上限的分级：用权限节点 `voidkit.homes.limit.<N>`（例如 `voidkit.homes.limit.10`）
-给不同组不同上限。
+下图是同一条余额提示，从上到下依次使用默认前缀、自定义服名和隐藏前缀。
 
-`commands.json` 用来**停用**某个命令简写（整合包里被别的 mod 抢了名字时）：
+![三种消息前缀的游戏效果](./message-prefix.png)
 
-```jsonc
-{ "disabled": ["day", "sun"] }
+在 `voidkit/core/config.json` 里搜索 `messagePrefix`。旧服升级后如果没找到它，在文件最外层的左花括号 `{` 后另起一行，只添加下面示例中的 `messagePrefix` 这一行，保留行末的英文逗号。不要覆盖原来的语言和功能开关。
+
+```json
+{
+  "language": "zh_cn",
+  "messagePrefix": "&6[&e星屿工坊&6] ",
+  "features": {}
+}
 ```
 
-可用名字：`day night noon midnight dawn dusk freeze unfreeze sun rain thunder gr diff gm`。
+把「星屿工坊」换成自己的服名。`&6` 是金色，`&e` 是黄色。引号内最后一个空格用来隔开服名和正文。保存后执行 `/vk reload`，再用 `/balance` 看效果。前缀的颜色不会改变余额文字的颜色。
 
----
+| 想要的效果 | `messagePrefix` 的值 |
+| --- | --- |
+| 恢复默认 | `"&3[&bVoidkit&3] "` |
+| 显示中文服名 | `"&6[&e星屿工坊&6] "` |
+| 只显示正文 | `""` |
 
-## display/chat.json
+这个设置适用于原先带 `[Voidkit]` 的系统提示，包括 Inspector 和 Guard 通过核心发出的提示。填写单行文字，最多 128 个字符。玩家聊天前缀在权限组中单独设置。
 
-聊天栏的核心是 `format` 一行：
+<div id="worldnames-给世界起中文名" class="vk-bookmark"></div>
 
-```jsonc
-"format": "&8[&6%group%&8]&7[&aLv%level%&7] %title%&b{name} &8» &f{message}"
-```
+### 给世界起中文名
 
-| 字段 | 说明 |
-|---|---|
-| `format` | 整条消息的模板，见 [文本语法](../guide/text.md) |
-| `colorEnabled` / `colorPermission` | 谁能在自己的发言里打 `&` 颜色码 |
-| `placeholderPermission` | 允许在聊天里用 `%变量%` 的权限节点 |
-| `blockMuted` | 被禁言玩家发言是否直接拦下 |
-| `nameHover` | 鼠标悬停玩家名时的浮层（每项一行） |
-| `nameClick` | `{message}` 前后的每个 `{name}` 都支持交互，点击动作如 `run:/tpa {name}` |
+仍在 `voidkit/core/config.json` 里，搜索 `worldNames`。左边保留游戏识别世界用的名字，右边写给玩家看的名字。
 
-常用占位符：`{name}` `{message}` `{world}` `%group%` `%prefix%` `%title%`
-`%level%` `%playtime%` `%ping%` `%health%` `%x% %y% %z%` `%online%` `%tps%`。
-
----
-
-## perm/settings.json
-
-| 字段 | 说明 |
-|---|---|
-| `defaultGroup` | 没有显式分组的玩家归到哪个组 |
-| `opBypass` | 原版 OP 是否直接放行所有权限检查 |
-| `defaultValue` | 谁都没命中时的默认结果（**一般保持 false**） |
-| `wildcardEnabled` | 是否启用通配（`*` 与 `voidkit.home.*`） |
-| `prefixFromHighestWeight` | 前缀取权重最高的组 / 始终取主组 |
-
-组的字段：`prefix` `suffix` `weight` `permissions` `parents`。
-详见 [权限模块](../modules/perm.md)。
-
----
-
-## title/titles.json
-
-```jsonc
-"titles": {
-  "vip": {
-    "display": "&6[VIP]",
-    "description": "VIP 专属称号",
-    "permission": "voidkit.title.vip",   // 留空 = 人人可用
-    "weight": 10,
-    "icon": "minecraft:gold_ingot"
+```json
+{
+  "worldNames": {
+    "minecraft:overworld": "&a主世界",
+    "minecraft:the_nether": "&c下界",
+    "minecraft:the_end": "&5末地"
   }
 }
 ```
 
-「谁佩戴了哪个称号」**不在这里** —— 那存在玩家档案里；「谁有资格用」直接复用权限系统。
-让某玩家拿到称号：`/perm user <玩家> add voidkit.title.vip`。
+保存并重载。记分板中写了 `%world%` 的那一行会随玩家所在世界变化，去一次下界就能核对。添加模组世界时优先填完整维度名称，避免重名。
 
----
+<div id="essentials-config-json" class="vk-bookmark"></div>
 
-## economy/config.json
+## 设置家的数量和传送冷却
 
-| 字段 | 默认 | 说明 |
-|---|---|---|
-| `currencyName` | `金币` | 货币名 |
-| `format` | `{amount} {currency}` | 金额显示格式 |
-| `startingBalance` | `0.0` | 新玩家初始余额 |
-| `maxBalance` | `1e9` | 余额上限 |
-| `payEnabled` | `true` | 是否允许转账 |
-| `payMin` | `0.01` | 单次转账下限 |
-| `payCooldownSeconds` | `0` | 转账冷却秒数，默认关闭，重连保留剩余冷却，停服清除 |
-| `sellAllSkipHotbar` | `true` | 批量出售默认排除快捷栏 |
-| `taxPercent` | `0.0` | 转账手续费百分比 |
+打开 `voidkit/essentials/config.json`。例如要把普通玩家可设置的家从 3 个改到 5 个，搜索 `defaultHomeLimit`，把后面的 `3` 改成 `5`，保存后执行 `/vk reload`。
 
-`values.json` 中按精确 ID、物品标签、最长 ID 前缀（如 `minecraft:oak_*`）、可选稀有度回退的顺序估价。特殊物品即使有价也禁止出售。商店仅列出具体商品，详见[经济模块](../modules/economy.md)。
+| 调整效果 | 默认 | 字段 |
+| --- | --- | --- |
+| 普通玩家可设置的家数 | 3 | `defaultHomeLimit` |
+| 权限配额上限，例如给组授予 `voidkit.homes.limit.10` | 32 | `maxHomes` |
+| 允许玩家发起互传请求 | true | `tpaEnabled` |
+| 请求等待秒数 | 60 | `tpaTimeoutSeconds` |
+| 开启返回点功能 | true | `backEnabled` |
+| 传送冷却秒数，0 表示关闭 | 0 | `teleportCooldownSeconds` |
 
----
+### 解决同名命令冲突
 
-## utility/clearlag.json
+在 `voidkit/essentials/commands.json` 里填想让给其他模组的简写。下面的示例停用 Voidkit 的白天和晴天简写，名称前不用写斜杠。
 
-| 字段 | 默认 | 说明 |
-|---|---|---|
-| `intervalSeconds` | `300` | 清扫间隔 |
-| `warnSeconds` | `30` | 清扫前提前播报 |
-| `announceChannel` | `chat` | 播报通道 |
-| `removeItems` / `removeXpOrbs` / `removeArrows` | `true` | 各类实体的处理开关 |
-| `maxTypes` | `45` | 垃圾桶最多保留多少种物品 |
-| `junkKeepLimit` | `512` | 公共箱垃圾物品每类保留上限 |
-| `protectedItems` | — | **永不动**的贵重物白名单 |
-| `trashItems` | — | 优先淘汰的垃圾物 |
-| `maxPerSweep` | `20000` | 单轮处理实体数上限（防卡主线程） |
+```json
+{ "disabled": ["day", "sun"] }
+```
 
-个人箱仅本人可取，公共箱先到先得。正常停服保存，下一轮清扫开始时清空。保护与淘汰规则见 [清扫与性能](../modules/utility.md)。
+可用名称为 `day night noon midnight dawn dusk freeze unfreeze sun rain thunder gr diff gm`。同名冲突时核对实际命令归属。
 
----
+<div id="perm-权限与分组" class="vk-bookmark"></div>
 
-## web/config.json
+## 给玩家分组和授权
 
-| 字段 | 默认 | 说明 |
-|---|---|---|
-| `bind` | `127.0.0.1` | 监听地址（默认仅本机） |
-| `port` | `8765` | 监听端口 |
-| `token` | 自动生成 | 访问令牌，用 `/vk token` 查看 |
-| `rateLimitPerSecond` | `30` | 每秒请求上限 |
+想让一名玩家能设置 10 个家，管理员输入 `/perm user Alex add voidkit.homes.limit.10`，把 `Alex` 换成玩家名。想授权给整组人，参照[给一组玩家开放飞行](./permissions.md)。文件都在 `voidkit/perm/` 下。
 
-> ⚠️ 不要随便把 `bind` 改成 `0.0.0.0` 暴露到公网 —— 正确做法是让它只听 `127.0.0.1`，
-> 仅向可信的本机管理工具提供令牌。[管理平台](../panel/) 暂停维护，保留兼容入口。
+| 关键字段 | 文件 |
+| --- | --- |
+| `defaultGroup` 默认 `default`，`opBypass` 默认开启，`defaultValue` 默认拒绝，`wildcardEnabled` 默认开启 | `voidkit/perm/settings.json` |
+| `groups` 下按组名配置 `prefix`、`suffix`、`weight`、`parents`、`permissions` | `voidkit/perm/groups.json` |
+| `users` 下按 UUID 保存主组 `group`、附加组 `groups`、个人 `permissions` 和 `tempPermissions` | `voidkit/perm/users.json` |
+
+`prefixFromHighestWeight` 默认开启，前后缀取最高权重组，关闭后取主组。`/perm group vip prefix &6[VIP]` 可改已有组前缀。节点判定独立于前缀来源，见[权限示例](./permissions.md)。
+
+在线维护优先用 `/perm`。保存和重读用户数据时，系统按玩家、字段合并磁盘与内存变化。若同一字段冲突或写回失败，查看日志和 `voidkit/perm/users-pending-*.json.bak`，对照磁盘文件处理冲突，再执行 `/perm reload` 核对。
+
+<div id="display-展示与交互" class="vk-bookmark"></div>
+
+## 修改聊天与菜单
+
+从 `voidkit/display/` 找到下表中的文件，按玩家看到的位置选择。改服名先看[屏幕右侧记分板](./scoreboard.md)和[玩家列表](./tab.md)，两处可以写不同的内容。
+
+| 配置方法 | 文件 | 验证 |
+| --- | --- | --- |
+| `variants[].lines` 配置列表文案。`rotation` 可用 `fixed`、`order`、`random`，随机轮换看 `weight`。`writeServerProperties` 默认关闭 | `voidkit/display/motd.json` | 刷新服务器列表 |
+| `header` 和 `footer` 为字符串数组，`updateSeconds` 默认 5，`useGroupPrefix` 控制组前缀 | `voidkit/display/tab.json` | 按 TAB 查看，`/tablinks` 使用链接 |
+| `boards` 每项配置 `id`、`title`、`lines`、`permission`、`priority`，默认每 2 秒更新 | `voidkit/display/scoreboard.json` | 用不同权限的玩家检查侧边栏 |
+| `format` 控制名字和正文，`nameHoverEnabled`、`nameHover`、`nameClick` 控制名字交互，`blockMuted` 控制禁言拦截 | `voidkit/display/chat.json` | 发言后悬停或点击名字 |
+| `menus` 按名字定义菜单，`items` 按槽位编号配置图标和动作，`openers` 配置手持物品入口 | `voidkit/display/menu.json` | `/menu reload` 后用 `/menu main` |
+
+聊天颜色和变量的权限配置、交互文本与菜单范例见[文本语法](./text.md)。
+
+### 每十分钟轮播一条提示
+
+将以下字段合入 `voidkit/display/announce.json`。顶层 `channel` 用于手动公告，`auto.channel` 用于轮播。
+
+```json
+{
+  "enabled": true,
+  "channel": "chat",
+  "auto": {
+    "enabled": true,
+    "intervalSeconds": 600,
+    "random": false,
+    "channel": "chat",
+    "messages": ["&a输入 /menu 打开菜单", "&e输入 /homes 查看家的列表"]
+  }
+}
+```
+
+执行 `/announce reload` 和 `/announce list`，确认轮播开启、间隔 600 秒、顺序播放、共两条。临时停止用 `/announce auto off`。
+
+<div id="title-titles-json" class="vk-bookmark"></div>
+
+### 给玩家发称号
+
+打开 `voidkit/title/titles.json`，在 `titles` 里增加一项。已有其他称号时，保留那些条目，注意用英文逗号隔开。
+
+```json
+{
+  "titles": {
+    "vip": {
+      "display": "&6[VIP]",
+      "permission": "voidkit.title.vip",
+      "description": "会员称号",
+      "weight": 10,
+      "icon": "minecraft:gold_ingot"
+    }
+  }
+}
+```
+
+`permission` 留空表示不限制佩戴资格。重载后用 `/perm user Alex add voidkit.title.vip` 授权，请 Alex 执行 `/vtitle set vip`。聊天模板中加入 `%title%` 才能看到称号。`custom` 中的 `enabled`、`permission`、`maxLength`、`allowColors` 控制自定义称号。
+
+<div id="economy-config-json" class="vk-bookmark"></div>
+
+## 设置金币和转账手续费
+
+打开 `voidkit/economy/config.json`。如果想让新人第一次开户就有 100 金币，把 `startingBalance` 改成 `100`。已有账户的余额不会跟着改变。
+
+| 含义 | 默认值 | 字段 |
+| --- | --- | --- |
+| 货币名称和金额格式 | `金币`、`{amount} {currency}` | `currencyName`、`format` |
+| 新账户余额和余额上限 | 0、1000000000 | `startingBalance`、`maxBalance` |
+| 允许转账和单次下限 | true、0.01 | `payEnabled`、`payMin` |
+| 成功转账后按付款人计时，重连仍有效，停服清除 | 0 | `payCooldownSeconds` |
+| 付款人额外承担的手续费百分比 | 0 | `taxPercent` |
+| 批量出售跳过快捷栏，单卖主手不受此项保护 | true | `sellAllSkipHotbar` |
+
+余额变动请用 `/eco`，重载不会导入手改账户。手续费设为 2 时，转账 100，付款人扣 102，收款人增加 100。
+
+<div id="economy-values-json" class="vk-bookmark"></div>
+
+### 给物品定价
+
+打开 `voidkit/economy/values.json`。下面的例子给橡木原木单独定价 4 金币，其他原木按标签定价 2 金币。
+
+```json
+{
+  "values": {
+    "minecraft:oak_log": 4,
+    "#minecraft:logs": 2,
+    "minecraft:oak_*": 1
+  },
+  "fallback": "none"
+}
+```
+
+实物估价依次查精确 ID、物品标签、最长 ID 前缀、回退规则。`none` 表示未命中时无价，`rarity` 按稀有度估价。重载后手持普通橡木原木执行 `/worth 2`，示例总价应为 8。`/value "minecraft:oak_log"` 用于查表。
+
+商店按有效的正价具体物品 ID 供货。只回收通过安全检查的普通可堆叠材料。装备、容器、带自定义名称或额外数据的物品即使有价也可能禁售。
+
+<div id="utility-清扫与性能" class="vk-bookmark"></div>
+<div id="utility-clearlag-json" class="vk-bookmark"></div>
+
+## 安排清扫和找回物品
+
+打开 `voidkit/utility/clearlag.json`。先用 `/clearlag test` 测试通知。**单独执行 `/clearlag` 会立即清扫。** 提醒玩家用 `/trash` 查看回收箱，并在下次清扫前领走物品。
+
+| 默认与用途 | 字段 |
+| --- | --- |
+| 每 300 秒清扫，提前 30 秒在聊天栏提醒 | `intervalSeconds`、`warnSeconds`、`announceChannel` |
+| 前三项默认开启，其他投掷物默认关闭 | `removeItems`、`removeXpOrbs`、`removeArrows`、`removeProjectiles` |
+| 按物品 ID 保护，默认跳过自定义名称物品 | `protectedItems`、`keepNamedItems` |
+| 默认开启回收箱和聊天入口 | `trashEnabled`、`trashLinkInChat` |
+| 每箱默认 45 种，公共箱低价值物品每类默认保留 512 件 | `maxTypes`、`trashItems`、`junkKeepLimit` |
+| 每轮最多处理 20000 个实体 | `maxPerSweep` |
+
+清扫优先检查 `Owner`，再看 `Thrower`。有归属进个人箱，无归属进公共箱。关闭回收或个人箱无法收纳时，有归属物品留在地面。正常停服把剩余物品写入世界目录的 `voidkit-trash.dat`，下轮清扫会清空两类箱子。用 `/clearlag test` 测播报，避免误触发清扫。
+
+<div id="utility-perf-json" class="vk-bookmark"></div>
+
+### 查找卡顿原因
+
+先执行 `/vperf` 查看服务器运行情况，再用 `/vperf chunks` 找出实体集中的区块。需要调整提醒时，打开 `voidkit/utility/perf.json`。
+
+**建议先保留自动干预关闭。** 启用后可能直接删除掉落物，无法从回收箱取回。
+
+`sampleSeconds` 默认 60。`warnTps` 默认 15，`warnMspt` 默认 45，`warnCooldownSeconds` 默认 300。`warnChannel` 默认 `off`，可选 `chat`、`actionbar` 或 `both`。`warnToAdminsOnly` 默认开启，接收节点为 `voidkit.perf.notify`。
+
+`chunkTopEnabled` 默认开启，`chunkTopSize` 默认 10，`entityWarnPerChunk` 默认 300。先看 `/vperf chunks`。`interveneEnabled` 默认关闭，开启后达到 `interveneThreshold`（默认 800）可直接删除符合条件的无主掉落物，不进入回收箱。`interveneCooldownSeconds` 默认 600，仅清理过期冷却记录。`interveneMaxPerRun` 默认 5000。
+
+<div id="web-config-json" class="vk-bookmark"></div>
+
+## 连接管理面板
+
+只在游戏里管理服务器可以跳过本节。需要接入时，打开 `voidkit/web/config.json`，按[本机连接教程](../modules/web.md)操作。
+
+默认 `bind` 为 `127.0.0.1`，`port` 为 8765，`rateLimitPerSecond` 为 30。修改监听地址或端口后重启，令牌和限流可重载。`token` 首次生成后请妥善保存。用 `/vk api` 核对监听状态，避免公开管理端口、令牌或包含令牌的配置。

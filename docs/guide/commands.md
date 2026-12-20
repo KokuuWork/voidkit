@@ -1,197 +1,158 @@
-# 命令速查
+# 在游戏里使用命令
 
-优先使用 `/back`、`/vtitle`、`/vperf`。对应兼容名 `/return`、`/title`、`/perf` 仅在注册时未被占用才可用，脚本请使用主命令。
+主套件 0.1.0-beta.8。刚进服可以先看[新手入门](./starter.md)，也可以打开聊天栏，复制下面这行并按回车，查看谁在线。
 
-## 权限怎么看
-
-命令分两类，**「用」和「管」分开**：
-
-| 类型 | 说明 | 默认 |
-|---|---|---|
-| 🟢 **玩家命令** | 日常功能（回城、传送、查余额…） | **所有玩家可用**，可用 `-节点` 关闭 |
-| 🔴 **管理命令** | 修改服务器 / 操作别人 | 默认不公开，具体授权见各命令节点 |
-
-> 下表每行的「默认」列就是这个含义。完整节点说明见
-> **[权限节点参考](./permissions.md)**。
-
-没装[权限模块](../modules/perm.md)（在 `voidkit_essentials` 里）时，🔴 管理命令只认**原版 OP**（`/op`）；
-🟢 玩家命令不受影响，普通玩家照常能用。
-
----
-
-## 内核（`voidkit_core`）
-
-| 命令 | 说明 | 默认 |
-|---|---|---|
-| `/vk` | 管理主命令（见下） | 🔴 |
-| `/vk status` | 服务器与内核概况 | 🔴 |
-| `/vk reload` | 重载配置并热切换模块 | 🔴 |
-| `/vk save` | 保存玩家档案与全局数据，失败时显示数量和文件示例 | 🔴 |
-| `/vk token` | 查看管理 API 令牌 | 🔴 |
-| `/vk features` | 查看功能 ID 和状态 | 🔴 |
-| `/vk features <id> on\|off` | 保存并重载功能开关，`core` 不可切换 | 🔴 |
-| `/vk api` | 管理 API 监听状态 | 🔴 |
-| `/vk placeholders` | 可用变量清单 | 🔴 |
-| `/vk group <玩家> <组>` | 设置玩家权限组 | 🔴 |
-| `/vk perm add\|del <玩家> <节点>` | 增删玩家权限节点 | 🔴 |
-
-> 主命令是**简写 `/vk`**，全名 **`/voidkit`** 等价（同一棵命令树），
-> 脚本 / 控制台里想写清楚就用全名。
-
-## essentials（传送 / 家 / 管理工具）
-
-### 家 · 传送 · 回城
-
-| 命令 | 说明 | 节点 | 默认 |
-|---|---|---|---|
-| `/sethome [名字]` | 设置家 | `voidkit.command.home` | 🟢 |
-| `/home [名字]` | 回家 | 同上 | 🟢 |
-| `/delhome <名字>` | 删除家 | 同上 | 🟢 |
-| `/homes` | 列出我的家 | 同上 | 🟢 |
-| `/warps` `/warp <名字>` | 查看 / 前往传送点 | `voidkit.command.warp` | 🟢 |
-| `/spawn` | 回到出生点 | `voidkit.command.spawn` | 🟢 |
-| `/back` | 返回最近记录的位置，死亡和传送共用一个返回点 | `voidkit.command.back` | 🟢 |
-| `/tpa <玩家>` `/tpahere <玩家>` | 请求传送到对方 / 让对方过来 | `voidkit.command.tpa` | 🟢 |
-| `/tpaccept` `/tpdeny` `/tpacancel` | 接受 / 拒绝 / 取消请求 | 同上 | 🟢 |
-
-> **家的数量上限**用 `voidkit.homes.limit.<N>` 分级，例如给 VIP 组
-> `voidkit.homes.limit.10`。
-
-### 传送点与出生点的管理
-
-| 命令 | 说明 | 节点 | 默认 |
-|---|---|---|---|
-| `/setwarp <名字>` | 在当前位置建传送点 | `voidkit.command.setwarp` | 🔴 |
-| `/delwarp <名字>` | 删除传送点 | 同上 | 🔴 |
-| `/setspawn` | 把全服出生点设到当前位置 | `voidkit.command.setspawn` | 🔴 |
-
-> ⚠️ 这两组是**刻意分开**的：`/warp` 是玩家日常操作，`/setwarp` 是管理操作。
-> 合成一个节点就会出现「要么人人能删传送点，要么人人不能用传送点」的两难。
-
-### 管理工具
-
-| 命令 | 说明 | 节点 | 默认 |
-|---|---|---|---|
-| `/fly` `/god` `/heal` `/feed` | 开关飞行 / 无敌 / 治疗 / 喂食（对自己） | `voidkit.command.fly` 等 | 🔴 |
-| `/fly <玩家>` 等 | **对别人**动手 | 必须 `voidkit.admin` | 🔴 |
-| `/speed <值> [玩家]` | 移动速度，对他人另需 `voidkit.admin` | `voidkit.command.speed` | 🔴 |
-| `/vanish`(`/v`) | 隐身 | `voidkit.command.vanish` | 🔴 |
-| `/tphere <玩家>` `/tpo <玩家>` `/tpall` | 把人拉过来 / 传送到某人 / 全服拉人 | `voidkit.command.teleport` | 🔴 |
-| `/invsee <玩家>` | 查看物品栏 | `voidkit.command.invsee` | 🔴 |
-| `/broadcast <内容>` | 全服公告 | `voidkit.command.broadcast` | 🔴 |
-| `/mute <玩家> [分钟] [原因]` `/unmute <玩家>` | 禁言 / 解除 | `voidkit.command.mute` | 🔴 |
-
-### 玩家自助工具
-
-| 命令 | 说明 | 节点 | 默认 |
-|---|---|---|---|
-| `/hat` | 把手上的物品戴到头上 | `voidkit.command.hat` | 🟢 |
-| `/enderchest` | 打开自己的末影箱 | `voidkit.command.enderchest` | 🟢 |
-| `/enderchest <玩家>` | 打开**别人**的末影箱 | `voidkit.command.enderchest` + `voidkit.admin` | 🔴 |
-| `/workbench` | 打开工作台 | `voidkit.command.workbench` | 🟢 |
-
-### 信息查询
-
-| 命令 | 说明 | 节点 | 默认 |
-|---|---|---|---|
-| `/who` | 在线列表 | `voidkit.command.info` | 🟢 |
-| `/seen <玩家>` | 最后在线时间 | 同上 | 🟢 |
-| `/playtime [玩家]` | 游戏时长 | 同上 | 🟢 |
-| `/tps` | 服务器 TPS | 同上 | 🟢 |
-| `/whois <玩家>` | 玩家详情 | `voidkit.command.whois` | 🔴 |
-
-> ⚠️ `/whois` 会打印该玩家的 **IP 记录**，所以是管理命令。
-> `/list` 用的是**原版**的（本套件不重定义它）。
-
-### 原版命令简写（`command-alias`）
-
-| 命令 | 节点 | 默认 |
-|---|---|---|
-| `/day` `/night` `/noon` `/midnight` `/dawn` `/dusk` `/freeze` `/unfreeze` | `voidkit.command.<名字>` | 🔴 |
-| `/sun` `/rain` `/thunder` | `voidkit.command.<名字>` | 🔴 |
-| `/gr <规则> [值]` | `voidkit.command.gamerule` | 🔴 |
-| `/diff <级别>` | `voidkit.command.difficulty` | 🔴 |
-| `/gm <模式> [玩家]` | `voidkit.command.gamemode` | 🔴 |
-
-> 简写是**转发**给原版执行而不是重写 —— 行为、消息本地化、边界处理都与 Mojang 写的一致。
-> 每条单独做冲突保护：名字被别的 mod 占了只跳过这一条。
-> 想主动让出某条，见 [`essentials/commands.json`](./config.md#essentials-config-json)。
-
-## display（展示 / 公告 / 菜单）
-
-自行打开菜单需要 `voidkit.menu.use`。管理子命令接受 `voidkit.menu` 或 `voidkit.admin`，即使使用节点被拒绝也能管理。
-
-| 命令 | 说明 | 节点 | 默认 |
-|---|---|---|---|
-| `/tablinks` | 在聊天栏查看 TAB 顶栏、底栏并使用链接 | 仅玩家，无独立节点 | 🟢 |
-| `/menu` `/menu <名字>` | 打开菜单（绑定物品可另配权限） | `voidkit.menu.use` | 🟢 |
-| `/menu list` | 列出全部菜单 | `voidkit.menu` 或 `voidkit.admin` | 🔴 |
-| `/menu reload` | 重载菜单配置 | `voidkit.menu` 或 `voidkit.admin` | 🔴 |
-| `/menu open <玩家> <菜单>` | 给指定玩家打开菜单 | `voidkit.menu` 或 `voidkit.admin` | 🔴 |
-| `/announce <内容>` | 立即发一条公告 | `voidkit.announce` | 🔴 |
-| `/announce auto on\|off` | 开关定时轮播 | `voidkit.announce` | 🔴 |
-| `/announce list` | 查看公告开关、手动通道、轮播状态、间隔、方式、通道和消息列表 | `voidkit.announce` | 🔴 |
-
-## perm（权限）
-
-| 命令 | 说明 | 默认 |
-|---|---|---|
-| `/perm` | 查看自己的权限信息 | 🟢 |
-| `/perm reload` | 热加载权限配置和用户数据 | 🔴 |
-| `/perm group <组> prefix <前缀>` | 设置组前缀，兼容 `setprefix` | 🔴 |
-| `/perm group`、`/perm user` | 管理组、玩家和节点 | 🔴 |
-
-常见用法：
-
-```
-/perm group vip add voidkit.command.fly      # 给组加节点
-/perm user <玩家> group vip                  # 设主组
-/perm user <玩家> add voidkit.title.vip      # 玩家级节点
-/perm user <玩家> add -voidkit.command.back  # 否定节点
+```text
+/who
 ```
 
-## vtitle（称号）
+**普通账号**可以使用服务器开放的玩家命令，例如设家、传送和查余额。**管理员**可以按授权范围修改设置或操作其他玩家。后半页的管理命令需要相应权限。
 
-| 命令 | 说明 | 节点 | 默认 |
-|---|---|---|---|
-| `/vtitle` | 打开称号 GUI | `voidkit.command.title` | 🟢 |
-| `/vtitle list` | 列出全部称号 | 同上 | 🟢 |
-| `/vtitle set <id>` | 佩戴称号 | 同上（还需拥有该称号） | 🟢 |
-| `/vtitle clear` | 清空称号 | 同上 | 🟢 |
-| `/vtitle custom <文本>` | 自定义称号（需启用） | `voidkit.command.title` + `custom.permission`（默认 `voidkit.title.custom`） | 🔴 |
+## 看懂命令里的参数
 
-## economy（经济）
+- `<参数>` 表示必须填写。例如 `/warp <名字>` 要换成 `/warp market`，前提是 `/warps` 里有 `market`。
+- `[参数]` 表示可以省略。例如 `/home` 回默认家，`/home base` 回名为 `base` 的家。
+- 输入时去掉括号，把 `Alex` 换成实际玩家名。代码块每行是一条命令，逐行执行。
 
-| 命令 | 说明 | 节点 | 默认 |
-|---|---|---|---|
-| `/balance`(`/bal`) [玩家] | 查余额，指定目标另需 `voidkit.economy.balance.others` | `voidkit.economy.balance` | 🟢 |
-| `/baltop` | 财富排行 | 同上 | 🟢 |
-| `/pay <玩家> <金额>` | 转账 | `voidkit.economy.pay` | 🟢 |
-| `/worth [数量]` `/value <ID>` | 主手估价 / 按 ID 查表，含命名空间时用 `/value "minecraft:diamond"` | `voidkit.economy.value` | 🟢 |
-| `/sell`（`/sell hand` `/sell all`） | 特殊物品禁售，批量出售默认跳过快捷栏 | `voidkit.economy.sell` | 🟢 |
-| `/shop` | 打开商店 | `voidkit.economy.shop` | 🟢 |
-| `/eco give\|take\|set <玩家> <金额>` | 管理端增减 | `voidkit.economy.admin` | 🔴 |
+如果提示没有权限，先查[权限表](./permissions.md)。例如查询自己能否使用家的命令，用 `/perm check voidkit.command.home`。如果命令找不到，请管理员用 `/vk features` 确认对应功能是否开启。
 
-## utility（清扫 / 性能）
+## 设置家和返回基地
 
-| 命令 | 说明 | 节点 | 默认 |
-|---|---|---|---|
-| `/trash` | 优先打开个人箱，空时打开公共箱 | `voidkit.clearlag.trash` | 🟢 |
-| `/trash public` | 打开公共箱，先到先得 | `voidkit.clearlag.trash` | 🟢 |
-| `/clearlag` | 立刻清扫一次 | `voidkit.clearlag` | 🔴 |
-| `/clearlag status` | 查看清扫与垃圾桶状态 | 同上 | 🔴 |
-| `/clearlag test` | 发一条测试播报 | 同上 | 🔴 |
-| `/vperf` | 性能报告 | `voidkit.perf` | 🔴 |
-| `/vperf chunks` | 区块实体热点排名 | 同上 | 🔴 |
+站在基地里先执行前两行，确认列表有 `base` 后再出发。回程执行最后一行。家和传送点建议用英文、数字和下划线命名，避免空格。
 
-## web（管理 API）
+```text
+/sethome base
+/homes
+/home base
+```
 
-不注册游戏内命令，默认在 `127.0.0.1:8765` 起 HTTP 服务。
-令牌用 `/vk token` 查看。[管理平台](../panel/) 暂停维护，保留兼容入口。
+| 命令 | 用途 |
+|---|---|
+| `/sethome [名字]`、`/home [名字]` | 设置或返回指定的家，省略名字使用默认家 |
+| `/homes`、`/delhome <名字>` | 查看列表、删除一个家 |
+| `/warps`、`/warp <名字>` | 查看公共传送点、前往指定地点 |
+| `/spawn` | 回到服务器出生点 |
+| `/back` | 回到最近记录的位置。死亡和传送共用一个返回点 |
+| `/tpa Alex` | 对方接受后，你去 Alex 身边 |
+| `/tpahere Alex` | 对方接受后，Alex 来你身边 |
+| `/tpaccept`、`/tpdeny` | 接受或拒绝收到的请求，也可点聊天按钮 |
+| `/tpacancel` | 撤回自己发出的请求 |
 
-## 独立模块
+### 建立公共传送点
 
-| 命令 | 模块 | 文档 |
-|---|---|---|
-| `/guard` `/gban` `/gscreen` `/gscan` `/greport` … | 反作弊 | [VoidkitGuard](../anticheat/) |
-| `/inspect`（`/coi` `/ins`） | 审计 | [VoidkitInspector](../audit/) |
+管理员站在目的地执行 `/setwarp market`，用 `/warps` 确认，再请玩家执行 `/warp market`。撤销用 `/delwarp market`。`/setspawn` 会改变全服出生点。
+
+## 查看在线时间、打开工具和领取物品
+
+| 命令 | 用途 |
+|---|---|
+| `/who`、`/tps` | 查看在线名单、服务器每秒处理的游戏刻数（TPS） |
+| `/seen Alex` | 按名称查最近在线记录 |
+| `/playtime [玩家]` | 查看自己或指定在线玩家的累计在线时间 |
+| `/hat`、`/enderchest`、`/workbench` | 佩戴手中物品、打开自己的末影箱、打开工作台 |
+| `/menu [名字]` | 打开指定菜单，省略名字打开 `main` |
+| `/tablinks` | 把玩家列表（按 Tab 查看）的顶栏和底栏发到聊天栏，在那里点击链接 |
+| `/vtitle`、`/vtitle list` | 打开称号界面、查看称号列表 |
+| `/vtitle set <id>`、`/vtitle clear` | 佩戴有资格使用的称号、取消佩戴 |
+| `/vtitle custom <文本>`、`/vtitle custom clear` | 设置或清除自定义称号，需开启并授权 |
+| `/trash` | 优先打开个人回收箱，空时进入公共箱 |
+| `/trash public` | 直接领取公共箱剩余物品，先到先得 |
+
+个人箱仅本人可取。两类箱子在下轮清扫开始时清空，手动清扫也会清空。正常停服保存剩余物品，异常退出不保证恢复。
+
+## 先查价格，再出售或转账
+
+先把待售材料拿在主手。以下命令只查询，不会出售。物品 ID 是游戏识别物品的名称。例如铁锭的 ID 是 `minecraft:iron_ingot`，在 `/value` 中请保留英文双引号。
+
+```text
+/balance
+/worth
+/worth 16
+/value "minecraft:iron_ingot"
+/baltop 1
+```
+
+| 命令 | 实际操作 |
+|---|---|
+| `/balance`、`/bal` | 查询自己的余额。`/balance Alex` 还要有查询他人权限 |
+| `/baltop [页码]` | 从第 1 页开始查看财富排行 |
+| `/worth [数量]` | 按主手实物估价，指定数量只改变试算总价 |
+| `/value <ID>` | 查估值表中的物品或标签键 |
+| `/sell`、`/sell hand` | 出售主手整叠，先确认数量 |
+| `/sell all` | 批量出售背包内符合条件的物品，默认跳过快捷栏 |
+| `/shop` | 打开商品界面，购买会扣款 |
+| `/pay Alex 10` | 向在线玩家转账，执行前核对名字、金额和手续费 |
+
+有估价的装备、容器或带额外数据的物品也可能禁售。见[估值与出售规则](../modules/economy.md)。
+
+## 管理员怎样检查服务器和修改设置
+
+`/vk` 和 `/voidkit` 使用相同的管理命令。下面三行只查看状态。要改设置，先查[配置参考](./config.md)并备份对应文件。
+
+```text
+/vk status
+/vk features
+/vk api
+```
+
+| 命令 | 作用与验证 |
+|---|---|
+| `/vk features chat-format off` | 保存开关并重载，再查 `/vk features`。恢复用 `/vk features chat-format on`，`core` 不可切换 |
+| `/vk reload` | 重读配置，检查反馈、日志和对应功能状态 |
+| `/vk save` | 保存内核玩家档案和全局数据。失败时显示数量及最多五个文件名 |
+| `/vk placeholders` | 查看当前注册的文本变量 |
+| `/vk api`、`/vk token` | 检查 Web 监听状态、查看令牌。令牌相当于管理接口的密码，不要公开或截图 |
+| `/vk group Alex vip` | 给在线玩家设置主组，先确认组已存在 |
+| `/vk perm add Alex voidkit.command.fly` | 添加个人节点，换用 `del` 移除 |
+| `/perm`、`/perm nodes`、`/perm check <节点>` | 查看自己所属组、节点和判定结果 |
+| `/perm user Alex`、`/perm group vip`、`/perm reload` | 管理员查看权限记录和组，或重读权限文件。详见[授权示例](./permissions.md) |
+
+### 传送玩家、管理账号和调整余额
+
+| 命令 | 操作 |
+|---|---|
+| `/tpo Alex`、`/tphere Alex` | 管理员去 Alex 身边、把 Alex 拉到管理员身边 |
+| `/tpall` | 把其他在线玩家传送到自己身边 |
+| `/fly`、`/god`、`/heal`、`/feed` | 切换飞行、切换无敌、治疗、补充饱食度。末尾可加玩家名，操作别人另查管理权限 |
+| `/speed <数值> [玩家]` | 设置移动速度，接受 0 到 5 |
+| `/vanish`、`/v` | 切换自身隐身 |
+| `/invsee Alex`、`/enderchest Alex` | 查看在线玩家物品栏、打开对方末影箱 |
+| `/whois Alex` | 查看在线玩家详情，可能包含 IP 记录，注意保密 |
+| `/mute Alex 10 刷屏`、`/unmute Alex` | 禁言 10 分钟、解除禁言。语法为 `/mute <玩家> [分钟] [原因]` |
+| `/eco give Alex 10`、`/eco take Alex 10` | 增加或扣除余额，操作前后查 `/balance Alex` |
+| `/eco set Alex 100` | 将余额直接设为 100，重复执行前先核对余额 |
+
+### 发布公告和打开菜单
+
+| 命令 | 操作 |
+|---|---|
+| `/broadcast 五分钟后维护` | 通过管理工具发送全服消息 |
+| `/announce 五分钟后维护` | 使用展示模块的公告样式和通道 |
+| `/announce list` | 查看总开关、手动通道、轮播开关、间隔、顺序或随机、通道及各条内容 |
+| `/announce auto`、`/announce auto on`、`/announce auto off` | 查看、开启、关闭轮播 |
+| `/announce reload` | 重载公告文件 |
+| `/menu list`、`/menu reload` | 列出菜单、重读菜单文件 |
+| `/menu open Alex main` | 给 Alex 打开 `main` 菜单 |
+
+### 调整时间、天气和游戏规则
+
+| 命令 | 用途 |
+|---|---|
+| `/day`、`/noon`、`/night`、`/midnight` | 切换白天、正午、夜晚、午夜 |
+| `/dawn`、`/dusk` | 时间设为 0 或 12000 |
+| `/freeze`、`/unfreeze` | 暂停或恢复昼夜更替 |
+| `/sun`、`/rain`、`/thunder` | 晴天、下雨、雷暴 |
+| `/gr doDaylightCycle` | 查游戏规则，末尾添加 `true` 或 `false` 可修改这条规则 |
+| `/diff normal` | 设置难度，接受原版名称或 0 到 3 |
+| `/gm survival`、`/gm creative Alex` | 设置自己或目标的游戏模式，指定他人另需管理权限 |
+
+### 排查卡顿和清扫掉落物
+
+先用 `/vperf` 查看每秒游戏刻数（TPS）、每个游戏刻的平均耗时（MSPT，单位为毫秒）和实体统计。再用 `/vperf chunks` 找出实体集中的区块。`/clearlag status` 可查清扫与回收箱状态，`/clearlag test` 可测试播报。`/clearlag` 会立即清扫，请提前通知玩家领取上一轮物品。
+
+命令冲突时优先使用 `/back`、`/vtitle`、`/vperf`。对应的 `/return`、`/title`、`/perf` 只在注册时没有同名命令才可用。
+
+## 检查审计和反作弊状态
+
+- [操作审计（Inspector 0.1.0-beta.3）](../audit/) 可用 `/inspect status` 检查状态。`/inspect on` 进入检查模式，靠近已验证的容器检查，在审计界面选择「当前库存」。只读库存需独立授权，完成后用 `/inspect off`。`/coi`、`/ins` 为别名。
+- [反作弊（Guard 0.1.0-beta.2）](../anticheat/) 可用 `/guard status` 查校验状态。扫描、报告、截图和封禁分别使用 `/gscan`、`/greport`、`/gscreen`、`/gban` 等命令，执行前核对[专用权限](./permissions.md)。

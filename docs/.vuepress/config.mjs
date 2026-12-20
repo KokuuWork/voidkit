@@ -53,21 +53,25 @@ export default defineUserConfig({
     notFound: ['页面不存在', '这个地址没有对应的文档'],
 
     navbar: [
-      { text: '指南', link: '/guide/' },
+      { text: '服主指南', link: '/guide/' },
       { text: '模块', link: '/modules/' },
       { text: '反作弊', link: '/anticheat/' },
       { text: '审计', link: '/audit/' },
-      { text: '旧版面板', link: '/panel/' },
+      { text: '网页面板', link: '/panel/' },
+      { text: '版本下载', link: '/guide/versions.md' },
       { text: '开发', link: '/dev/' },
     ],
 
     sidebar: {
       '/guide/': [
         {
-          text: '指南',
+          text: '服主指南',
           children: [
             '/guide/README.md',
             '/guide/install.md',
+            '/guide/starter.md',
+            '/guide/scoreboard.md',
+            '/guide/tab.md',
             '/guide/config.md',
             '/guide/commands.md',
             '/guide/permissions.md',
@@ -75,6 +79,7 @@ export default defineUserConfig({
             '/guide/text.md',
             '/guide/architecture.md',
             '/guide/faq.md',
+            '/release/mcmod-publish.md',
           ],
         },
       ],
@@ -84,17 +89,17 @@ export default defineUserConfig({
           children: ['/modules/README.md'],
         },
         {
-          text: '内核',
+          text: '必装模块',
           children: ['/modules/core.md'],
         },
         {
-          text: '插件',
+          text: '可选模块与功能',
           children: [
             '/modules/essentials.md',
-            '/modules/display.md',
             '/modules/perm.md',
-            '/modules/title.md',
             '/modules/economy.md',
+            '/modules/display.md',
+            '/modules/title.md',
             '/modules/utility.md',
             '/modules/web.md',
           ],
@@ -102,14 +107,14 @@ export default defineUserConfig({
       ],
       '/anticheat/': [
         {
-          text: '反作弊（VoidkitGuard）',
+          text: '反作弊',
           children: ['/anticheat/README.md'],
         },
       ],
       '/audit/': [
         {
-          text: '审计（VoidkitInspector）',
-          children: ['/audit/README.md'],
+          text: '操作审计',
+          children: ['/audit/README.md', '/audit/containers.md'],
         },
       ],
       '/panel/': [

@@ -1,143 +1,77 @@
-# display（展示层）
+# 设置记分板、玩家列表、聊天和菜单
 
-```
-mods/voidkit_display-0.1.0-beta.6+mc1.21.1-neoforge.jar
-```
+想改屏幕右侧的文字，先找记分板。想改按下 Tab 键后看到的欢迎语，先找玩家列表。玩家进服前在多人游戏列表里看到的服务器简介，还有单独的设置。
 
-服务器**门面**：MOTD、TAB 玩家列表、侧边栏记分牌、聊天栏格式、公告、菜单。
-全部由配置文件驱动，改完 `/vk reload` 生效。
+**新手教程**　[第一次开服](../guide/starter.md) · [设置记分板](../guide/scoreboard.md) · [设置玩家列表](../guide/tab.md)
 
-> 📦 本 jar 还**内含称号（[title](./title.md)）**模块 —— 它的源码已并入本 jar，
-> 不再单独发布。功能与配置都没变；不需要的话，在 `features` 里把 `titles` 开关关掉即可。
+安装内核 `voidkit_core` 和展示包 `voidkit_display` 后，在 `voidkit/display/` 目录找下表对应的文件。[称号配置](./title.md)单独放在 `voidkit/title/`。在游戏内输入 `/vk placeholders` 可查看本服支持的占位符。菜单里要用传送或交易命令，还要安装并开启对应功能。
 
-## 功能模块
+## 我想改的文字在哪个文件里
 
-| Feature id | 说明 | 默认 |
-|---|---|---|
-| `motd` | 服务器列表 MOTD（可配多套轮换） | 开 |
-| `tab` | TAB 顶栏 / 底栏 | 开 |
-| `scoreboard` | 侧边栏记分牌 | 开 |
-| `chat-format` | 聊天栏格式、悬停浮层、点击动作 | 开 |
-| `announce` | 公告与定时轮播 | 开 |
-| `menu` | 多级菜单（钟表菜单） | 开 |
-| `titles` | 称号 + 游戏内 GUI（原 title 模块，见 [title](./title.md)） | 开 |
+| 玩家看到的位置 | 文件与功能 ID | 调整方法 |
+| --- | --- | --- |
+| 多人游戏列表里的服务器简介 | `motd.json` · `motd` | 在 `variants` 里设置每组文字 `lines` 和权重 `weight`。用 `rotation` 选择固定 `fixed`、顺序 `order` 或随机 `random` |
+| 按 Tab 展开的玩家列表 | `tab.json` · `tab` | 编辑 `header`、`footer`，用 `useGroupPrefix` 控制组前缀。玩家可用 `/tablinks` 查看链接 |
+| 屏幕右侧的记分板 | `scoreboard.json` · `scoreboard` | 在 `boards` 中设置名称 `id`、标题 `title`、正文 `lines`、权限 `permission` 和优先级 `priority` |
+| 聊天消息 | `chat.json` · `chat-format` | 编辑 `format`、`nameHover` 和 `nameClick` |
+| 自动和手动公告 | `announce.json` · `announce` | 分别调整公告样式和 `auto` 定时设置 |
+| 箱子菜单 | `menu.json` · `menu` | 在 `menus` 里编辑页面，在 `openers` 里指定右键打开菜单的物品 |
 
-## MOTD
+保存后执行 `/vk reload`。记分板默认每 2 秒更新，玩家列表和服务器简介默认每 5 秒更新。要看简介的变化，请回到多人游戏列表刷新。默认不会把简介写入服务器属性文件（`writeServerProperties` 关闭）。
 
-`voidkit/display/motd.json`。支持多套 + 轮换策略：
+### 给会员显示不同的记分板
 
-```jsonc
+先在 `boards` 数组里保留一块公共记分板，把权限 `permission` 留空、优先级 `priority` 设为 0。再把下面的会员记分板加进同一个数组，两项之间用英文逗号隔开。玩家能看到多块记分板时，服务器会选优先级最高的一块。
+
+```json
 {
-  "enabled": true,
-  "rotation": "random",          // fixed / order / random
-  "variants": [
-    { "lines": ["&a&l我的服务器", "&7欢迎回来"], "weight": 1 }
-  ],
-  "writeServerProperties": false // 默认不改写 server.properties
+  "id": "vip",
+  "title": "&6会员信息",
+  "permission": "voidkit.board.vip",
+  "priority": 10,
+  "lines": ["称号 %title%", "余额 %balance%"]
 }
 ```
 
-| 字段 | 说明 |
-|---|---|
-| `rotation` | `fixed` 固定第一套 / `order` 顺序轮换 / `random` 按 `weight` 加权随机 |
-| `writeServerProperties` | 是否把当前 MOTD 也写回 `server.properties`（**默认 false**） |
-| `variants[].lines` | 最多两行（原版客户端限制）；MOTD **不支持点击事件** |
+示例中的称号来自[称号功能](./title.md)，余额来自[经济功能](./economy.md)。如果没开经济功能，可删去余额这一行。
 
-## TAB
+要试效果，先开启[权限管理](./perm.md)，执行 `/perm user Alex add voidkit.board.vip` 和 `/vk reload`。让 Alex 和另一位没有该权限的普通玩家分别进服。Alex 应看到“会员信息”，另一位应看到公共记分板。测试账号都不要设为管理员，以免绕过权限检查。
 
-`voidkit/display/tab.json`：
+### 让聊天显示称号
 
-| 字段 | 说明 |
-|---|---|
-| `header` / `footer` | 顶栏 / 底栏，可多行，支持颜色码、`%变量%` |
-| `updateSeconds` | 刷新间隔 |
-| `useGroupPrefix` | 是否把权限组前缀显示到玩家名上（按组统一，用原版队伍机制） |
+把 `chat.json` 的 `format` 设置为 `%title% &b{name} &8» &f{message}`。其中，发言人名字用 `{name}` 表示，消息内容用 `{message}` 表示。点击名字默认会发起传送申请（`nameClick` 为 `run:/tpa {name}`），需要开启传送申请功能。
 
-玩家可输入 `/tablinks`，在聊天栏使用顶栏和底栏中的交互链接。TAB 本身用于展示。
+在 `colorEnabled` 中选择是否允许彩色消息，用 `blockMuted` 控制禁言拦截。默认所有玩家都能使用聊天颜色（`colorPermission` 对应 `voidkit.chat.color`）和占位符（`placeholderPermission` 对应 `voidkit.chat.placeholder`）。如需限制，请在对应权限组中添加拒绝规则，再用普通账号试发消息。
 
-```jsonc
-"footer": ["&a[回城](run:/spawn)  &b[主菜单](run:/menu)"]
-```
+## 发公告
 
-## 记分牌
+发公告和管理自动播报都需要 `voidkit.announce`。先执行 `/announce 请在主城集合`，确认在线玩家收到消息，再配置自动播报。
 
-`voidkit/display/scoreboard.json`。可配**多套看板**，按权限 + 优先级选择：
+- 用 `/announce list` 查看自动公告列表。修改 `auto.messages` 后用 `/announce reload` 重读。
+- 用 `/announce auto on` 开启定时播报，用 `/announce auto off` 关闭。默认关闭，播报间隔（`auto.intervalSeconds`）为 600 秒，默认随机选取消息（`auto.random`）。
+- 手动公告可配置 `prefix`、`header`、`footer`、`sound` 和 `channel`。自动公告另有 `auto.channel`。
 
-```jsonc
-"boards": [
-  {
-    "id": "default",
-    "title": "&b&lVOIDKIT",
-    "lines": [
-      "&7&m────────",
-      "&f玩家 &a%player%",
-      "&f在线 &a%online%&7/&a%max%",
-      "&f延迟 &a%ping%ms",
-      "&fTPS &a%tps%",
-      "&7&m────────"
-    ],
-    "permission": "",     // 留空 = 所有玩家可见
-    "priority": 0
+## 打开和维护菜单
+
+玩家用 `/menu` 打开 `main`，也能用 `/menu main` 指定页面。默认入口权限 `voidkit.menu.use` 公开。默认配置还将时钟设为主菜单入口。管理员或拥有 `voidkit.menu` 的玩家可用 `/menu list`、`/menu reload` 和 `/menu open Alex main`。
+
+在 `menus.main.items` 里选择一个空槽位，加入按钮。以下片段使用槽位 13。
+
+```json
+{
+  "13": {
+    "icon": "minecraft:compass",
+    "name": "&a返回主城",
+    "action": "run:/spawn",
+    "permission": "voidkit.command.spawn"
   }
-]
+}
 ```
 
-- 每个玩家的侧边栏是**独立**的，所以 `%ping%` 这类变量互不干扰。
-- 最多 15 行（原版限制）；空行要写 `""`，留空会被客户端折叠。
-- ⚠️ 记分牌的行**不支持点击事件**。
+选择按钮动作时，先想清楚谁来执行命令。
 
-## 聊天栏
+- 让玩家自己执行命令用 `run:`，只想把命令填入聊天框供玩家编辑用 `suggest:`。
+- 打开另一页用 `menu:`，返回上一页用 `back`，关闭菜单用 `close`。
+- **使用 `console:` 会以控制台身份执行命令。** 只用它执行服主审核过的固定操作。
 
-`voidkit/display/chat.json` 的核心是 `format` 一行：
-
-```jsonc
-"format": "&8[&6%group%&8]&7[&aLv%level%&7] %title%&b{name} &8» &f{message}"
-```
-
-| 字段 | 说明 |
-|---|---|
-| `format` | 整条消息模板（`{name}` `{message}` 是专用 token） |
-| `colorEnabled` / `colorPermission` | 谁能在发言里打 `&` 颜色码 |
-| `placeholderPermission` | 谁能在聊天里用 `%变量%` |
-| `blockMuted` | 被禁言玩家发言是否直接拦下 |
-| `nameHover` | 鼠标悬停玩家名的浮层（每项一行，支持颜色与变量） |
-| `nameClick` | 点击玩家名执行的动作，如 `run:/tpa {name}` |
-
-> `{message}` 前后均可放置 `{name}`，重复出现的名字也会应用 `nameHoverEnabled`、`nameHover` 和 `nameClick` 设置。
-
-## 公告
-
-`voidkit/display/announce.json` —— 配置公告框线、通道与定时轮播。
-用 `/announce auto on|off` 开关轮播，`/announce list` 显示公告与轮播设置及逐条消息。
-
-## 菜单
-
-`voidkit/display/menu.json` —— Spigot「钟表菜单」那一类多级菜单：
-每个菜单定义物品图标与点击动作，可以嵌套子菜单。用 `/menu` 打开。
-
-## 命令
-
-自行打开菜单需要 `voidkit.menu.use`。管理子命令接受 `voidkit.menu` 或 `voidkit.admin`，即使使用节点被拒绝也能管理。
-
-| 命令 | 说明 | 节点 | 默认 |
-|---|---|---|---|
-| `/tablinks` | 在聊天栏查看 TAB 顶栏、底栏并使用链接 | 仅玩家，无独立节点 | 🟢 |
-| `/menu` `/menu <名字>` | 打开菜单（绑定物品可另配权限） | `voidkit.menu.use` | 🟢 |
-| `/menu list` | 列出全部菜单 | `voidkit.menu` 或 `voidkit.admin` | 🔴 |
-| `/menu reload` | 重载菜单配置 | `voidkit.menu` 或 `voidkit.admin` | 🔴 |
-| `/menu open <玩家> <菜单>` | 给指定玩家打开菜单 | `voidkit.menu` 或 `voidkit.admin` | 🔴 |
-| `/announce <内容>` | 立即发一条公告 | `voidkit.announce` | 🔴 |
-| `/announce auto on\|off` | 开关定时轮播 | `voidkit.announce` | 🔴 |
-| `/announce list` | 查看公告开关、手动通道、轮播状态、间隔、方式、通道和消息列表 | `voidkit.announce` | 🔴 |
-
-## 权限节点
-
-| 节点 | 说明 | 默认 |
-|---|---|---|
-| `voidkit.menu.use` | 打开菜单、手持绑定物品右键 | 🟢 公开 |
-| `voidkit.chat.color` | 允许在聊天里用 `&` 颜色码 | 🟢 公开 |
-| `voidkit.chat.placeholder` | 允许在聊天里用 `%变量%` | 🟢 公开 |
-| `voidkit.menu` | 管理菜单，无需另授使用节点 | 🔴 |
-| `voidkit.announce` | 发布 / 管理公告 | 🔴 |
-
-> 「🟢 公开」的含义与关闭方式见 [权限节点参考](../guide/permissions.md)。
+重载后重新打开菜单，用普通玩家账号检查按钮是否可见，点击后能否按预期执行。

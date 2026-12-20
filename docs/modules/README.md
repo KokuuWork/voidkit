@@ -1,45 +1,40 @@
-# 模块总览
+# 开服要装哪些模块
 
-Voidkit 由 **1 个内核 + 4 个插件 jar（共 5 个 jar）**组成，另有 **2 个独立发布的组件**
-（反作弊、审计）和 **1 个管理平台**。
+想让玩家设家、传送，先装内核和基础命令包。想让玩家进服后看到记分板，再加展示包。下面按玩家能做的事列出所需文件，服主可以按需选择。
 
-> VoidkitHub 与 Fabric 暂停维护，保留[管理平台](../panel/)和[版本说明](../guide/versions.md)兼容入口。
+**新手教程**　[第一次开服](../guide/starter.md) · [设置记分板](../guide/scoreboard.md) · [设置玩家列表](../guide/tab.md)
 
-> 2026-10-13 起把原来的 8 个 jar 做了「一 jar 一 modId」的**真源码合并**：`perm` + `economy`
-> 的源码并入 `voidkit_essentials`，`title` 的源码并入 `voidkit_display`。所以下面 `perm` /
-> `title` / `economy` 三页依然保留（feature、权限节点、配置文件都没变），但它们**不再是独立
-> jar / modId，也不需要单独下载** —— 装对应的 `voidkit_essentials` / `voidkit_display` 即可。
+## 按功能找安装文件
 
-## 一览
+主套件 `0.1.0-beta.8` 提供五个服务端模组。先选与服务器的游戏版本和加载器匹配的压缩包，再从同一份压缩包里取出需要的文件，放进服务端 `mods/` 目录。表中省略了文件名的版本和平台后缀。
 
-| 模块 | 所在 jar / modId | 职责 | 独立仓库 |
-|---|---|---|---|
-| [内核](./core.md) | `voidkit_core` | 插件契约、服务注册表、数据、文本/变量、多语言 | — |
-| [essentials](./essentials.md) | `voidkit_essentials` | 家 / 传送 / TPA / 出生点 / 管理工具 / 命令简写 | — |
-| [display](./display.md) | `voidkit_display` | MOTD / TAB / 记分牌 / 聊天栏 / 公告 / 菜单 | — |
-| [perm](./perm.md) | 并入 `voidkit_essentials` | 权限（LuckPerms 风格组树） | — |
-| [title](./title.md) | 并入 `voidkit_display` | 称号 + 游戏内 GUI | — |
-| [economy](./economy.md) | 并入 `voidkit_essentials` | 经济、商店、物品回收 | — |
-| [utility](./utility.md) | `voidkit_utility` | 清扫 + 垃圾桶 + 性能监测 | — |
-| [web](./web.md) | `voidkit_web` | 管理 API 桥 | — |
-| [反作弊](../anticheat/) | `voidkit_guard` | 客户端 Agent + 服务端校验 | [voidkit-guard-oss](https://github.com/KokuuWork/voidkit-guard-oss) |
-| [审计](../audit/) | `voidkit_inspector` | 操作审计（COI 风格） | [voidkit-inspector](https://github.com/KokuuWork/voidkit-inspector) |
-| [管理平台](../panel/) | —（Go 程序） | 多服聚合的后台面板 | 本仓库 `hub/` |
+| 想实现的功能 | 所需文件 | 在 `/vk features` 中查找的功能名 |
+| --- | --- | --- |
+| [保存玩家档案、管理功能开关](./core.md) | 内核 `voidkit_core` | `core`、`player-tracking` |
+| [设家、设置地标、传送和管理玩家](./essentials.md) | 基础命令包 `voidkit_essentials` | `homes`、`warps`、`spawn`、`back`、`tpa`、`teleport`、`admin-tools`、`info`、`command-alias` |
+| [分配权限](./perm.md)、[转账和出售材料](./economy.md) | 基础命令包 `voidkit_essentials` | `permissions`、`economy` |
+| [设置服务器列表、玩家列表、记分板、聊天、菜单与公告](./display.md) | 展示包 `voidkit_display` | `motd`、`tab`、`scoreboard`、`chat-format`、`menu`、`announce` |
+| [佩戴和自定义称号](./title.md) | 展示包 `voidkit_display` | `titles` |
+| [清扫掉落物、查看高负载区块](./utility.md) | 清扫与性能包 `voidkit_utility` | `clearlag`、`perf` |
+| [接入管理面板](./web.md) | 管理接口包 `voidkit_web` | `remote-api` |
 
-## jar 粒度 ≠ 功能粒度
+## 哪些包需要一起装
 
-用 `/vk features` 查看已注册功能和开关状态。例如，执行 `/vk features chat-format off` 关闭聊天格式，执行 `/vk features chat-format on` 恢复。命令保存设置并重载，`core` 不可切换。
+- **所有组合都要装内核。** 其余四个包各自依赖内核，可以单独选装。一个包里的功能可以分别开关。例如在控制台输入 `vk features economy off`，就能关闭经济功能，同时保留传送和权限管理。
+- 本指南覆盖 NeoForge 1.21.1、Forge 1.20.1 和 Forge 1.21.1。核对文件名中 `+mc` 后的版本和加载器。Fabric 暂停维护。
+- 只需要称号和菜单时，装内核和展示包即可。想用 `/perm` 按组发称号、限制菜单按钮或在记分板上显示余额，再装基础命令包。
+- [操作审计（Inspector）](../audit/) `0.1.0-beta.3` 和 [反作弊（Guard）](../anticheat/) `0.1.0-beta.2` 单独发布。请按各自安装页选文件。给版主开查记录、查看库存、回滚或清库权限时，见[分开授权的示例](./perm.md)。
 
-| 模块 | 内含的功能（`features` id） |
-|---|---|
-| `core` | `core` `player-tracking` |
-| `essentials` | `homes` `warps` `spawn` `back` `tpa` `teleport` `admin-tools` `info` `command-alias` |
-| `display` | `motd` `tab` `scoreboard` `chat-format` `announce` `menu` |
-| `perm` | `permissions` |
-| `title` | `titles` |
-| `economy` | `economy` |
-| `utility` | `clearlag` `perf` |
-| `web` | `remote-api` |
+## 开服后核对
 
-> 例：只想要「记分牌」不想要「聊天栏」，装 `voidkit_display` 后把 `chat-format`
-> 设为 `false` 即可，不用卸载整个 jar。
+在服务端控制台逐行输入，控制台省略斜杠。游戏内管理命令需要 `voidkit.admin` 或相应的 OP 权限。
+
+```text
+vk status
+vk features
+vk placeholders
+```
+
+先看第二条命令的输出。比如要开放设家，找 `homes` 并确认已启用。整组功能都没出现时，核对安装文件和启动日志。只有个别玩家看不到命令时，在启用权限管理的服里，让本人执行 `/perm check voidkit.command.home`，查看是哪条规则生效。
+
+以下页面用 `Alex` 和 `Steve` 代表玩家，使用时换成服内实际名字。尖括号表示必填项，方括号表示可选项，输入时去掉括号。配置路径均从服务端工作目录算起。
