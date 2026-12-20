@@ -3,6 +3,8 @@
 Voidkit 由 **1 个内核 + 4 个插件 jar（共 5 个 jar）**组成，另有 **2 个独立发布的组件**
 （反作弊、审计）和 **1 个管理平台**。
 
+> VoidkitHub 与 Fabric 暂停维护，保留[管理平台](../panel/)和[版本说明](../guide/versions.md)兼容入口。
+
 > 2026-10-13 起把原来的 8 个 jar 做了「一 jar 一 modId」的**真源码合并**：`perm` + `economy`
 > 的源码并入 `voidkit_essentials`，`title` 的源码并入 `voidkit_display`。所以下面 `perm` /
 > `title` / `economy` 三页依然保留（feature、权限节点、配置文件都没变），但它们**不再是独立
@@ -26,8 +28,7 @@ Voidkit 由 **1 个内核 + 4 个插件 jar（共 5 个 jar）**组成，另有 
 
 ## jar 粒度 ≠ 功能粒度
 
-**每个功能都是一个独立的 `Feature`**，可以在 `config.json` 的 `features` 段、
-`/vk features` 清单、或面板「模块」页里**逐个开关**。
+用 `/vk features` 查看已注册功能和开关状态。例如，执行 `/vk features chat-format off` 关闭聊天格式，执行 `/vk features chat-format on` 恢复。命令保存设置并重载，`core` 不可切换。
 
 | 模块 | 内含的功能（`features` id） |
 |---|---|

@@ -1,7 +1,7 @@
 # title（称号）
 
 > 📦 **已包含在 `voidkit_display` 里** —— 装
-> `mods/voidkit_display-0.1.0-beta.4+mc1.21.1-neoforge.jar` 即获得本模块，
+> `mods/voidkit_display-0.1.0-beta.5+mc1.21.1-neoforge.jar` 即获得本模块，
 > **不需要**（也没有）单独的 `voidkit_title` jar。本页保留，因为称号的 feature、
 > 权限节点与配置都没变；数据目录也仍是 `voidkit/title/`（见下）。
 
@@ -23,7 +23,7 @@
 |---|---|
 | 有哪些称号、长什么样 | `titles.json` 的 `titles` |
 | 谁有资格佩戴 | 权限节点（称号的 `permission` 字段） |
-| 谁**当前戴着**哪个 | 玩家档案（`/title set` 写入） |
+| 谁**当前戴着**哪个 | 玩家档案（`/vtitle set` 写入） |
 
 给某个玩家发称号：
 
@@ -46,7 +46,7 @@
   "custom": {
     "enabled": true,
     "permission": "voidkit.title.custom",
-    "maxLength": 12,
+    "maxLength": 8,
     "allowColors": false,
     "colorCode": "&f"
   }
@@ -63,7 +63,7 @@
 
 ### 自定义称号
 
-让玩家用 `/title custom <文本>` 自己写称号。防滥用：
+让玩家用 `/vtitle custom <文本>` 自己写称号。防滥用：
 
 | `custom` 字段 | 说明 |
 |---|---|
@@ -76,13 +76,15 @@
 
 ## 命令
 
+使用 `/vtitle`。兼容名 `/title` 仅在未被占用时注册，可能仍由原版命令处理。
+
 | 命令 | 说明 | 节点 | 默认 |
 |---|---|---|---|
-| `/title` | 打开称号 GUI | `voidkit.command.title` | 🟢 |
-| `/title list` | 列出全部称号 | 同上 | 🟢 |
-| `/title set <id>` | 佩戴称号（还需**拥有**该称号） | 同上 | 🟢 |
-| `/title clear` | 清空自己的称号 | 同上 | 🟢 |
-| `/title custom <文本>` | 自定义称号 | `voidkit.title.custom` | 🔴 |
+| `/vtitle` | 打开称号 GUI | `voidkit.command.title` | 🟢 |
+| `/vtitle list` | 列出全部称号 | 同上 | 🟢 |
+| `/vtitle set <id>` | 佩戴称号（还需**拥有**该称号） | 同上 | 🟢 |
+| `/vtitle clear` | 清空自己的称号 | 同上 | 🟢 |
+| `/vtitle custom <文本>` | 自定义称号（需开启 `custom.enabled`） | `voidkit.command.title` + `custom.permission`（默认 `voidkit.title.custom`） | 🔴 |
 
 > 称号的**拥有条件**由 `titles.json` 里每个称号自己的 `permission` 字段决定
 > （留空 = 人人可用），不在命令这一层。

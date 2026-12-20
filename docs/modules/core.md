@@ -1,19 +1,19 @@
 # 内核（voidkit_core）
 
 ```
-mods/voidkit_core-0.1.0-beta.4+mc1.21.1-neoforge.jar
+mods/voidkit_core-0.1.0-beta.5+mc1.21.1-neoforge.jar
 ```
 
 **每个服务器都必须装它。** 它是套件唯一的「必需件」，其余插件全部依赖它。
 
 ## 它做什么
 
-内核**不认识**任何业务概念（家、传送点、权限组、称号、经济）。它只提供基础设施：
+内核管理共享数据，并为各模块提供以下服务。
 
 | 能力 | 说明 |
 |---|---|
 | **插件契约与生命周期** | `Feature` —— 每个功能单元的开关、命令、API 路由、生命周期回调 |
-| **跨插件服务注册表** | `VoidkitServices` —— 插件间唯一的通信方式 |
+| **跨插件服务注册表** | `VoidkitServices` —— 供插件查找权限、经济等服务 |
 | **数据存储** | 玩家档案（`PlayerProfile`）、全局数据、上下线日志、IP 记录 |
 | **文本与变量** | 颜色解析、`%变量%` 系统（`PlaceholderRegistry`） |
 | **多语言** | 中文原文为 key 的词表，缺词条自动回退中文 |
@@ -31,11 +31,12 @@ mods/voidkit_core-0.1.0-beta.4+mc1.21.1-neoforge.jar
 
 | 命令 | 说明 |
 |---|---|
-| `/vk reload` | 重新读取全部配置 |
-| `/vk save` | 立即落盘 |
+| `/vk reload` | 重读支持[热重载的配置](../guide/config.md) |
+| `/vk save` | 保存玩家档案和全局数据，失败时报告数量及前五个文件，详情见日志 |
 | `/vk token` | 查看管理 API 令牌 |
 | `/vk status` | 运行状态 |
-| `/vk features` | 列出功能模块清单与开关状态（开关改配置文件或面板） |
+| `/vk features` | 查看功能 ID 与开关状态 |
+| `/vk features <id> on\|off` | 保存开关、重载并检查状态。`core` 不可切换 |
 | `/vk api` | 管理 API（`remote-api` 模块）监听状态 |
 | `/vk placeholders` | 列出全部变量 |
 
@@ -69,9 +70,9 @@ voidkit/
 ## 为什么只有它打包 Kotlin 运行时
 
 内核用 [jarJar](https://github.com/MinecraftForge/jarjar) 把 Kotlin 标准库嵌进自己的 jar，
-其余插件共享它。所以插件本体都只有几十 KB，装一堆也不会让 `mods/` 目录膨胀。
+其余插件共享它。
 
 ## 管理员权限
 
-`voidkit.admin` —— 管理类命令（`/vk` 的管理子命令、管理工具等）的总节点。
+`voidkit.admin` 适用于 `/vk` 和部分管理工具。其他命令可能单独检查[专用节点](../guide/permissions.md)。
 没装/关掉权限模块（在 `voidkit_essentials` 里）时，**原版 OP** 自动拥有。

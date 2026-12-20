@@ -1,31 +1,18 @@
 # 安装与部署
 
-## 环境要求
+## 选择安装包
 
-| 项 | 要求 |
+1.20.1 使用 Java 17，1.21.1 使用 Java 21。主套件无需额外客户端，整合包与 Guard 可能要求玩家安装对应模组。请从 [Releases](https://github.com/KokuuWork/voidkit/releases) 获取一份对应整包，解压后取用需要的 jar。
+
+| 服务端 | 发布附件 |
 |---|---|
-| 服务端 | NeoForge **1.21.1**（21.1.x） |
-| Java | **JDK 21**（Minecraft 1.21.1 强制要求） |
-| 客户端 | **原版即可**，无需安装任何 mod |
+| Forge 1.20.1 | `voidkit-0.1.0-beta.5+mc1.20.1-forge.zip` |
+| NeoForge 1.21.1 | `voidkit-0.1.0-beta.5+mc1.21.1-neoforge.zip` |
+| Forge 1.21.1 | `voidkit-0.1.0-beta.5+mc1.21.1-forge.zip` |
+| NeoForge 1.20.1 | `voidkit-0.1.0-beta.5+mc1.20.1-neoforge.zip` |
+| Fabric 1.21.1 | `voidkit-0.1.0-beta.5+mc1.21.1-fabric.zip` |
 
-## 从 Release 下载
-
-不想自己构建的话，[Releases](https://github.com/KokuuWork/voidkit/releases) 里按版本线各有一个整版 zip：
-
-| 你的服务端 | 资产 |
-|---|---|
-| Minecraft **1.21.1** · NeoForge 21.1.x | `voidkit-0.1.0-beta.4+mc1.21.1-neoforge.zip` |
-| Minecraft **1.20.1** · NeoForge 1.20.1（47.1.x） | `voidkit-0.1.0-beta.4+mc1.20.1-neoforge.zip` |
-| Minecraft **1.20.1** · Forge 47.x | `voidkit-0.1.0-beta.4+mc1.20.1-forge.zip` |
-
-每个 zip 内含该版本线的全部 5 个 jar；**也可以单独下载某个模块的 jar**。
-
-> ℹ️ 1.20.1 的 `-forge` 与 `-neoforge` 两份包**内容完全相同**（逐字节一致，仅文件名后缀
-> 不同 —— NeoForge 1.20.1 就是 Forge 47.1.x 的分支、以 modId `forge` 注册，同一个 jar
-> 在两种加载器上都能跑）。按你服务端的加载器取一份即可，**不要两个都装**。
-
-管理平台 VoidkitHub 的 3 平台预编译二进制也在同一个 Release 里
-（见[管理平台](../panel/README.md)）。
+Fabric 1.21.1 已完成最后维护并随 beta5 发布。Hub 已完成最后一次接口与前端收尾，随后暂停开发。
 
 ## 模块与 modId
 
@@ -60,7 +47,7 @@ Voidkit 由 **1 个内核 + 4 个插件 jar（共 5 个 jar）**组成，每个�
 ## jar 粒度 ≠ 功能粒度
 
 **每个功能都是一个独立的 `Feature`**，可以在 `config.json` 的 `features` 段、
-`/vk features` 清单、或面板「模块」页里**逐个开关**。
+游戏内用 `/vk features <id> on|off` 修改可切换的功能。
 
 所以把「公告」和「菜单」放进 `display`、把「命令简写」放进 `essentials`，
 **不损失任何灵活性** —— jar 粒度只决定"发布与安装的打包单位"，不决定"功能能不能单独关"。
@@ -79,10 +66,9 @@ Voidkit 由 **1 个内核 + 4 个插件 jar（共 5 个 jar）**组成，每个�
 
 ## 升级与数据目录
 
-- 配置文件与数据都在**服务端根目录**的 `voidkit/` 下，升级 jar 不会动它们。
-- 旧版把所有字段塞在 `core/config.json` 里的服务器，**升级时会自动搬迁**
-  （见源码 `LegacyConfig`）。
-- 卸载某个插件时，内核不会留下一堆没人读的死字段（配置按插件分家）。
+- 先停服备份世界、模组、整个 `voidkit/`、密钥和自定义数据目录。用隔离副本验证余额、权限、传送、审计和正常停服，再升级正式服。
+- 对于旧集中配置，只迁移可识别且缺少目标分文件的字段，保留未知项。请对照备份核实实际效果。
+- 同名模块只保留一份。不要用空数据库覆盖旧库。退版时恢复同一备份集。
 
 > ⚠️ **别把 `voidkit/` 放进 `world/` 里**。默认就是放根目录，这是刻意的：
 > 删存档重开时，玩家档案、IP 记录、审计数据不该跟着一起没。

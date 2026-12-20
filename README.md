@@ -17,11 +17,12 @@
 | **Forge 1.20.1** | 17 | [下载 Forge 版](https://github.com/KokuuWork/voidkit/releases/download/0.1.0-beta.5/voidkit-0.1.0-beta.5%2Bmc1.20.1-forge.zip) | `mc/1.20.1` |
 | **NeoForge 1.21.1** | 21 | [下载 NeoForge 版](https://github.com/KokuuWork/voidkit/releases/download/0.1.0-beta.5/voidkit-0.1.0-beta.5%2Bmc1.21.1-neoforge.zip) | `main` |
 | Forge 1.21.1 | 21 | [下载 Forge 版](https://github.com/KokuuWork/voidkit/releases/download/0.1.0-beta.5/voidkit-0.1.0-beta.5%2Bmc1.21.1-forge.zip) | `mc/1.21.1-forge` |
+| Fabric 1.21.1 | 21 | [下载 Fabric 版](https://github.com/KokuuWork/voidkit/releases/download/0.1.0-beta.5/voidkit-0.1.0-beta.5%2Bmc1.21.1-fabric.zip) | `feat/fabric` |
 | NeoForge 1.20.1 | 17 | [下载 NeoForge 版](https://github.com/KokuuWork/voidkit/releases/download/0.1.0-beta.5/voidkit-0.1.0-beta.5%2Bmc1.20.1-neoforge.zip) | `mc/1.20.1` |
 
 **测试版 0.1.0-beta.5**。升级前先停服，备份世界、整个 `voidkit/`、旧模组和配置。先在副本上检查余额、权限、位置与审计历史。回退时恢复同一时间点的完整备份。
 
-**Hub 与 Fabric 暂停维护**。[历史版本](https://github.com/KokuuWork/voidkit/releases/tag/0.1.0-beta.4)和[旧面板说明](https://kokuuwork.github.io/voidkit/panel/)保留。没有自动卸载或改写旧数据的步骤。
+**Hub 与 Fabric 已完成最后维护并暂停开发**。Fabric 1.21.1 会随本次 beta5 发布，旧 Hub 说明和历史版本继续保留。没有自动卸载或改写旧数据的步骤。
 
 ## 三步开服
 
