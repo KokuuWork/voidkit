@@ -1,6 +1,6 @@
 # 功能生命周期与故障定位
 
-如果一个命令在首次启动时可用，执行 `/vk reload` 后却消失，先查模块状态，再查权限和命令注册。主套件 `0.1.0-beta.7` 的相关代码位于 `core/src/main/kotlin/org/voidkit/core/`，重点看 `event/ServerLifecycle.kt`、`core/PluginRegistry.kt` 和 `feature/CoreFeature.kt`。
+如果一个命令在首次启动时可用，执行 `/vk reload` 后却消失，先查模块状态，再查权限和命令注册。主套件 `0.1.0-beta.8` 的相关代码位于 `core/src/main/kotlin/org/voidkit/core/`，重点看 `event/ServerLifecycle.kt`、`core/PluginRegistry.kt` 和 `feature/CoreFeature.kt`。
 
 ## 在测试服重现一次开关变化
 

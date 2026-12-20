@@ -4,7 +4,7 @@
 
 ## 找到文件并备份
 
-这篇教程适用于 Voidkit `0.1.0-beta.7`。第一次开服可以先跟着[开服入门](./starter.md)启动服务器，确认服务端的 `mods` 文件夹里有匹配的 `voidkit_core` 和 `voidkit_display`。
+这篇教程适用于 Voidkit `0.1.0-beta.8`。第一次开服可以先跟着[开服入门](./starter.md)启动服务器，确认服务端的 `mods` 文件夹里有匹配的 `voidkit_core` 和 `voidkit_display`。
 
 1. 打开放着 `server.properties` 的服务端根目录，依次进入 `voidkit`、`display` 两个文件夹。
 2. 找到 `tab.json`，复制一份，命名为 `tab.json.bak`。如果原来就有备份，换个名字保存。

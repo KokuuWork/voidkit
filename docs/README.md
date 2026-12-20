@@ -20,8 +20,8 @@ footer: MIT Licensed · 文档站由 VuePress 构建并部署于 GitHub Pages
 
 <div class="vk-intro">
   <strong>优先维护 Forge 1.20.1 和 NeoForge 1.21.1</strong>
-  <div class="sub">主套件 0.1.0-beta.7 · Inspector 0.1.0-beta.3 · Guard 0.1.0-beta.2</div>
-  <div class="sub"><a href="/voidkit/guide/versions.html">按平台下载</a> · <a href="/voidkit/release/mcmod-publish.html">查看发布说明</a></div>
+  <div class="sub">主套件 0.1.0-beta.8 · Inspector 0.1.0-beta.3 · Guard 0.1.0-beta.2</div>
+  <div class="sub"><a href="/voidkit/guide/versions.html">按平台下载</a> · <a href="/voidkit/release/mcmod-publish.html">查看发布说明</a> · <a href="/voidkit/guide/config.html#换掉消息前面的名字">把消息前缀换成服名</a></div>
 </div>
 
 <div class="vk-features">

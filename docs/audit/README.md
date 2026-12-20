@@ -2,7 +2,7 @@
 
 [下载 Inspector 0.1.0-beta.3](https://github.com/KokuuWork/voidkit-inspector/releases/tag/0.1.0-beta.3) · [容器实测清单](./containers.md) · [问题反馈](https://github.com/KokuuWork/voidkit-inspector/issues)
 
-操作审计模组 Inspector 安装在服务端。先装同一 Minecraft 版本和加载器的 [Voidkit Core](../guide/versions.md)，再选一个 Inspector JAR。支持 Forge 1.20.1、NeoForge 1.21.1 和 Forge 1.21.1。使用内置权限请配套主套件 0.1.0-beta.7。
+操作审计模组 Inspector 安装在服务端。先装同一 Minecraft 版本和加载器的 [Voidkit Core](../guide/versions.md)，再选一个 Inspector JAR。支持 Forge 1.20.1、NeoForge 1.21.1 和 Forge 1.21.1。使用内置权限请配套主套件 0.1.0-beta.8。
 
 ## 查一个箱子
 

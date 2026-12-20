@@ -1,6 +1,6 @@
 # 跨平台构建与验证
 
-先确定目标服务器的 Minecraft 版本和加载器，再选对应源码。主套件 `0.1.0-beta.7` 的三套构建使用不同的加载器依赖。Fabric 暂停维护。只安装发布包的服主可直接查看[版本选择](../guide/versions.md)和[安装指南](../guide/install.md)。
+先确定目标服务器的 Minecraft 版本和加载器，再选对应源码。主套件 `0.1.0-beta.8` 的三套构建使用不同的加载器依赖。Fabric 暂停维护。只安装发布包的服主可直接查看[版本选择](../guide/versions.md)和[安装指南](../guide/install.md)。
 
 ## 选择构建环境
 
@@ -18,7 +18,7 @@
 
 ```powershell
 .\gradlew.bat build bundleZip
-jar tf .\build\dist\voidkit-0.1.0-beta.7+mc1.21.1-neoforge.zip
+jar tf .\build\dist\voidkit-0.1.0-beta.8+mc1.21.1-neoforge.zip
 ```
 
 检查子项目 `src/main/resources/META-INF/neoforge.mods.toml`。例如 Essentials 在这里声明对 `voidkit_core` 的必需依赖。入口使用 `net.neoforged.fml.common.Mod`。
@@ -28,7 +28,7 @@ jar tf .\build\dist\voidkit-0.1.0-beta.7+mc1.21.1-neoforge.zip
 ```powershell
 .\gradlew.bat -PmcVersion=1.20.1 javaToolchains
 .\gradlew.bat -PmcVersion=1.20.1 build bundleZip
-jar tf .\build\dist\voidkit-0.1.0-beta.7+mc1.20.1-forge.zip
+jar tf .\build\dist\voidkit-0.1.0-beta.8+mc1.20.1-forge.zip
 ```
 
 先确认工具链列表中有 JDK 17。该源码的默认目标为 1.21.1，单独跑测试也要带上 `-PmcVersion=1.20.1`。正式服使用 `bundleZip` 选取的 `reobfJar` 产物。若手工取包，选择子项目 `build/libs/` 下的发布文件。`build/devlibs/` 中的开发文件使用不同映射，装进正式服可能出现 `NoSuchMethodError`。
@@ -37,7 +37,7 @@ jar tf .\build\dist\voidkit-0.1.0-beta.7+mc1.20.1-forge.zip
 
 ```powershell
 .\gradlew.bat build bundleZip
-jar tf .\build\dist\voidkit-0.1.0-beta.7+mc1.21.1-forge.zip
+jar tf .\build\dist\voidkit-0.1.0-beta.8+mc1.21.1-forge.zip
 ```
 
 该项目使用 ForgeGradle 7 和官方映射。`bundleZip` 为 Core 选择包含 Kotlin 运行时的产物，其余项目使用各自的 `jar` 任务。两个 Forge 项目的模组元数据都位于 `src/main/resources/META-INF/mods.toml`，入口使用 `net.minecraftforge.fml.common.Mod`。

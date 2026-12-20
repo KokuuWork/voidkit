@@ -78,7 +78,7 @@ PluginRegistry.onReloadConfig(MODID) { hello.readSettings() }
 
 ```powershell
 .\gradlew.bat :essentials:compileKotlin :essentials:test :essentials:jar
-jar tf .\essentials\build\libs\voidkit_essentials-0.1.0-beta.7+mc1.21.1-neoforge.jar |
+jar tf .\essentials\build\libs\voidkit_essentials-0.1.0-beta.8+mc1.21.1-neoforge.jar |
     Select-String 'HelloFeature'
 ```
 

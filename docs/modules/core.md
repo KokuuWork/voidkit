@@ -2,7 +2,7 @@
 
 开服后先在控制台输入 `vk status`，再输入 `vk features`。第一条帮你确认内核是否正常运行，第二条列出服务器加载了哪些功能、哪些已经开启。玩家说某条命令用不了时，也可以先从这里查起。
 
-**新手教程**　[第一次开服](../guide/starter.md) · [设置记分板](../guide/scoreboard.md) · [设置玩家列表](../guide/tab.md)
+**新手教程**　[第一次开服](../guide/starter.md) · [设置记分板](../guide/scoreboard.md) · [设置玩家列表](../guide/tab.md) · [自定义消息前缀](../guide/config.md#换掉消息前面的名字)
 
 每台服都要安装内核 `voidkit_core`。内核负责管理命令、保存玩家档案、读取配置和提供占位符。功能清单中的 `core` 始终开启，`player-tracking` 负责记录玩家进出服。
 
