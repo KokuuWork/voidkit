@@ -1,76 +1,119 @@
 # 文本语法
 
-各显示位置支持的语法不同。颜色、变量和点击动作请分别确认，菜单物品的动作见[显示模块](../modules/display.md)。
+主套件 0.1.0-beta.6 的展示配置位于 `voidkit/display/`。以下 JSON 示例按字段合入同名文件，保留其他设置。执行 `/vk reload` 后检查显示效果。颜色、变量、点击动作能否使用取决于显示位置。
 
-## 颜色与样式（legacy 颜色码）
+## 给聊天名字加悬停和传送请求
 
-用 `&` 加一个字符：
+将以下字段写入 `chat.json`。玩家发言时显示权限组前缀、称号和名字。点击名字会向发言者发送传送请求，对方仍要接受。
 
-```
-&0黑  &1深蓝 &2深绿 &3深青 &4深红 &5深紫 &6金  &7灰
-&8深灰 &9蓝  &a绿  &b青  &c红  &d粉  &e黄  &f白
-&l粗体  &o斜体  &n下划线  &m删除线  &k随机字  &r重置
-```
-
-例：`&8[&6%group%&8] &b{name} &8» &f{message}`
-
-> 记分牌的行不支持点击事件，里面写 `[文字](run:/命令)` 只会显示成普通文字。
-
-## 变量（占位符）
-
-模板里写 `%变量名%`，解析时替换成实际值。**写错的变量会原样保留**，方便你一眼看出打错了哪个。
-
-常用变量：
-
-| 变量 | 含义 | 变量 | 含义 |
-|---|---|---|---|
-| `%player%` | 玩家名 | `%world%` | 所在世界（可在 `worldNames` 配中文） |
-| `%online%` / `%max%` | 在线人数 / 上限 | `%tps%` | 服务器 TPS |
-| `%group%` | 权限组名 | `%prefix%` | 组前缀（带颜色） |
-| `%title%` | 称号（需 `voidkit_display`） | `%level%` | 经验等级 |
-| `%playtime%` | 在线时长 | `%ping%` | 延迟（ms） |
-| `%health%` / `%max_health%` | 当前 / 最大血量 | `%food%` | 饱食度 |
-| `%x%` `%y%` `%z%` | 坐标 | `%homes%` | 家的数量 |
-| `%date%` / `%time%` | 日期 / 时间 | `%uptime%` | 开服时长 |
-| `%uuid%` | 玩家 UUID | | |
-
-完整清单随时用 `/vk placeholders` 查看。
-
-## 可点击文本
-
-```
-[显示文字](动作 "悬停说明")
+```json
+{
+  "enabled": true,
+  "format": "%prefix% %title%&b{name}&r &8» &f{message}",
+  "nameHoverEnabled": true,
+  "nameHover": ["&f%player%", "&7世界 %world%", "&7等级 %level%"],
+  "nameClick": "run:/tpa {name}",
+  "colorEnabled": true,
+  "colorPermission": "voidkit.chat.color",
+  "placeholderPermission": "voidkit.chat.placeholder",
+  "blockMuted": true
+}
 ```
 
-| 动作 | 点击后 |
+请两名玩家验证。一人发言，另一人打开聊天栏，悬停查看名字，再单击并确认对方收到请求。只想让命令进入输入框时，把 `nameClick` 改为 `suggest:/tpa {name}`。关闭点击可设为空字符串。
+
+| 聊天模板记号 | 含义 |
 |---|---|
-| `run:/spawn` | **以玩家身份直接执行**命令 |
-| `suggest:/msg ` | 把命令填进聊天框，自己回车再发 |
-| `url:https://…` | 打开链接 |
-| `copy:文本` | 复制到剪贴板 |
+| `{message}` | 插入发言正文，建议只写一次 |
+| `{name}` | 发言者名字。在正文前后或多次出现时，每一处均应用名字交互 |
+| `{prefix}`、`{suffix}`、`{group}` | 权限前缀、后缀、主组名 |
+| `{world}` | 维度路径。需要配置中的中文名时用 `%world%` |
 
-在支持可点击文本的聊天消息中，可写 `[回城](run:/spawn "返回出生点")`。
+模板中的变量由服务器解析。玩家在正文中使用颜色需要 `colorEnabled` 和对应权限，使用变量需要 `placeholderPermission` 指定的权限。普通玩家输入的点击标记不会自动变成命令按钮。
 
-⚠️ **支持点击的范围**：
+## 颜色和样式
 
-| 位置 | 可点击 |
-|---|---|
-| 聊天栏 | 仅限使用交互渲染的消息，普通玩家发言不会自动解析为命令按钮 |
-| TAB 顶 / 底栏 | 输入 `/tablinks` 在聊天栏使用顶栏和底栏链接 |
-| 记分牌 | ❌ 原版协议限制（行是纯字符串） |
-| MOTD | ❌ 服务器列表不接受点击事件 |
-
-## 聊天栏里的特殊 token
-
-聊天格式（`display/chat.json` 的 `format`）另有两个专用 token：
-
-| token | 含义 |
-|---|---|
-| `{name}` | 玩家名。可在 `{message}` 前后重复使用，每处均支持交互，悬停和点击分别由 `nameHoverEnabled`、`nameHover` 和 `nameClick` 控制 |
-| `{message}` | 玩家说的话 |
-
-```jsonc
-"format": "&8[&6%group%&8]&7[&aLv%level%&7] %title%&b{name} &8» &f{message}"
+```text
+&0黑  &1深蓝  &2深绿  &3深青  &4深红  &5深紫  &6金  &7灰
+&8深灰  &9蓝  &a绿  &b青  &c红  &d粉  &e黄  &f白
+&l粗体  &o斜体  &n下划线  &m删除线  &k随机字符  &r重置
 ```
 
-开启 `colorEnabled` 后，拥有 `colorPermission` 对应节点的玩家可以在自己的 `{message}` 里用 `&` 颜色码。
+例如 `&6&l集市&r &7输入 &f/warp market` 会突出「集市」。称号或前缀带颜色时，在后面加 `&r` 可以避免样式延续到正文。
+
+## 常用变量
+
+管理员用 `/vk placeholders` 查看当前服务器已注册的变量。服务器列表 MOTD 没有具体玩家，建议只使用第一组变量。
+
+| 可用于服务器信息 | 输出 |
+|---|---|
+| `%online%`、`%max%` | 当前在线人数、人数上限 |
+| `%tps%`、`%uptime%` | TPS、开服时长 |
+| `%date%`、`%time%` | 服务器日期和时间 |
+
+| 需要玩家信息 | 输出 |
+|---|---|
+| `%player%`、`%uuid%` | 玩家名、UUID |
+| `%world%` | 按 [worldNames](./config.md#worldnames-给世界起中文名) 转换的世界名 |
+| `%x%`、`%y%`、`%z%` | 方块坐标，公开模板中使用会透露位置 |
+| `%group%`、`%prefix%` | 主组名、显示前缀。最高权重组可能与主组不同 |
+| `%title%` | 当前显示的称号，需要称号功能 |
+| `%level%`、`%food%` | 经验等级、饱食度 |
+| `%health%`、`%max_health%` | 当前生命值、最大生命值 |
+| `%ping%`、`%playtime%`、`%homes%` | 延迟毫秒数、累计在线时间、家的数量 |
+
+若变量原样出现，检查两边的百分号、拼写、变量是否已注册，以及当前位置能否取得玩家信息。
+
+## 在聊天栏使用可点击文本
+
+支持交互的消息可写 `[文字](动作 "悬停说明")`。悬停说明可省略。以下是直接写在文本里的形式。
+
+```text
+[回城](run:/spawn "回到出生点")
+[填写传送请求](suggest:/tpa Alex)
+[打开网站](url:https://example.org/)
+[复制地址](copy:play.example.org)
+```
+
+`run` 以点击者身份执行，仍需命令权限。`suggest` 等待玩家确认发送，适合需要修改参数的操作。`url` 打开网页，`copy` 复制文本。JSON 字符串里的双引号要转义。
+
+### TAB 顶栏和底栏
+
+将以下字段合入 `tab.json`。按 TAB 查看人数与延迟，执行 `/tablinks` 在聊天栏使用链接。
+
+```json
+{
+  "header": ["&b在线 %online%/%max%", "&7延迟 %ping% ms"],
+  "footer": ["[&a回城](run:/spawn \"返回出生点\")  [&b菜单](run:/menu)"],
+  "updateSeconds": 5,
+  "useGroupPrefix": true
+}
+```
+
+MOTD、记分牌行和动作栏用于展示，请直接写命令提示。公告需要点击时使用聊天通道。菜单图标要在菜单配置中设置动作。
+
+### 给菜单加一个回城按钮
+
+将 `travel` 加入 `menu.json` 的 `menus` 对象，保留已有菜单。槽位从 0 开始，一行有 9 格，`4` 是第一行中央。
+
+```json
+{
+  "menus": {
+    "travel": {
+      "title": "&8旅行",
+      "rows": 1,
+      "items": {
+        "4": {
+          "icon": "minecraft:compass",
+          "name": "&a回城",
+          "lore": ["&7当前位置 %world%", "&7点击回到出生点"],
+          "action": "run:/spawn",
+          "permission": "voidkit.command.spawn"
+        }
+      }
+    }
+  }
+}
+```
+
+管理员执行 `/menu reload` 和 `/menu list`，再请有 `voidkit.menu.use` 的玩家执行 `/menu travel`。如果能打开但无法回城，检查按钮的 `permission`、出生点和传送冷却。更多操作见[命令速查](./commands.md)与[权限参考](./permissions.md)。

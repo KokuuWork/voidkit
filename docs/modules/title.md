@@ -1,98 +1,48 @@
-# title（称号）
+# 佩戴和管理称号
 
-> 📦 **已包含在 `voidkit_display` 里** —— 装
-> `mods/voidkit_display-0.1.0-beta.6+mc1.21.1-neoforge.jar` 即获得本模块，
-> **不需要**（也没有）单独的 `voidkit_title` jar。本页保留，因为称号的 feature、
-> 权限节点与配置都没变；数据目录也仍是 `voidkit/title/`（见下）。
+`titles` 随 `voidkit_display` 提供，需要 `voidkit_core`。默认开放入口 `voidkit.command.title`。需要按组发称号时，再启用 Essentials 的[权限管理](./perm.md)。
 
-给玩家佩戴的**称号**，带游戏内 GUI 选择界面，并支持玩家自定义称号。
-称号可以显示在聊天栏（`%title%`）里。
+## 玩家换称号
 
-## 功能模块
+1. 输入 `/vtitle` 打开选择界面，或用 `/vtitle list` 看文字列表。
+2. 输入 `/vtitle set newbie` 佩戴初始的“萌新”称号。命令使用配置中的 ID，显示文字可以另行修改。
+3. 在聊天中发一句话，检查名字旁的称号。输入 `/vtitle clear` 卸下称号。
 
-| Feature id | 说明 | 默认 |
-|---|---|---|
-| `titles` | 称号系统 + GUI | 开 |
+优先使用 `/vtitle`。仅当服务器没有占用 `/title` 时，模组才会注册该别名。
 
-## 设计要点
+## 给建筑组发称号
 
-「谁**拥有**哪个称号」**不存在配置里** —— 直接复用[权限系统](./perm.md)的节点，
-避免两份名单对不上。
+默认称号有 `newbie`、`vip`、`builder`、`admin`。后三个分别检查 `voidkit.title.vip`、`voidkit.title.builder`、`voidkit.title.admin`。组名和称号 ID 相同也需要授予相应节点。
 
-| 概念 | 存在哪 |
-|---|---|
-| 有哪些称号、长什么样 | `titles.json` 的 `titles` |
-| 谁有资格佩戴 | 权限节点（称号的 `permission` 字段） |
-| 谁**当前戴着**哪个 | 玩家档案（`/vtitle set` 写入） |
+管理员可给 Alex 单独授权，或者给已经存在的组授权。
 
-给某个玩家发称号：
-
-```
-/perm user <玩家> add voidkit.title.vip
+```text
+/perm user Alex add voidkit.title.builder
+/perm group vip add voidkit.title.vip
 ```
 
-## 配置
+让 Alex 执行 `/vtitle set builder`，再用 `/perm check voidkit.title.builder` 核实来源。撤销个人授权用 `/perm user Alex del voidkit.title.builder`。如果仍能使用，检查玩家的其他组和 OP 身份。
 
-`voidkit/title/titles.json`：
+## 自定义文字
 
-```jsonc
+管理员执行 `/perm user Alex add voidkit.title.custom` 后，Alex 可以输入 `/vtitle custom 探险家`。用 `/vtitle custom clear` 清除自定义文字。有效的自定义文字优先显示。
+
+`voidkit/title/titles.json` 的 `custom` 控制自定义规则。`enabled` 默认开启，`permission` 指定所需节点，`maxLength` 默认 8 格，常见汉字每个占 2 格。`allowedPattern` 限制字符，`allowColors` 默认关闭，`colorCode` 默认 `&f`。输入被拒时先用三个汉字验证，再检查宽度和允许字符。
+
+## 新增固定称号
+
+把下面的 `guide` 条目加入同一文件的 `titles` 对象，保留现有称号。`weight` 用于排序，`icon` 使用物品注册 ID，`permission` 留空表示无需额外称号权限。
+
+```json
 {
-  "titles": {
-    "newbie": { "display": "&7[萌新]", "description": "刚上路", "permission": "", "weight": 0, "icon": "minecraft:wooden_sword" },
-    "vip":    { "display": "&6[VIP]",  "description": "VIP 专属", "permission": "voidkit.title.vip", "weight": 10, "icon": "minecraft:gold_ingot" },
-    "builder":{ "display": "&b[建筑师]", "permission": "voidkit.title.builder", "weight": 20, "icon": "minecraft:bricks" },
-    "admin":  { "display": "&c[管理团队]", "permission": "voidkit.title.admin", "weight": 100, "icon": "minecraft:command_block" }
-  },
-  "custom": {
-    "enabled": true,
-    "permission": "voidkit.title.custom",
-    "maxLength": 8,
-    "allowColors": false,
-    "colorCode": "&f"
+  "guide": {
+    "display": "&b[向导]",
+    "description": "带领新玩家熟悉主城",
+    "permission": "voidkit.title.guide",
+    "weight": 20,
+    "icon": "minecraft:compass"
   }
 }
 ```
 
-| 称号字段 | 说明 |
-|---|---|
-| `display` | 显示文本，支持 `&` 颜色码 |
-| `description` | 悬停在 GUI 图标上的说明 |
-| `permission` | 拥有条件；**留空 = 人人可用** |
-| `weight` | 排序权重，越大越靠前 |
-| `icon` | GUI 图标（物品 id） |
-
-### 自定义称号
-
-让玩家用 `/vtitle custom <文本>` 自己写称号。防滥用：
-
-| `custom` 字段 | 说明 |
-|---|---|
-| `enabled` | 是否启用 |
-| `permission` | 需要的权限节点 |
-| `maxLength` | 显示宽度上限（中文/全角/emoji 算 2 格） |
-| `allowedPattern` | 纯文本允许的字符正则（去掉颜色码后校验） |
-| `allowColors` | 是否允许玩家带颜色码（**默认禁止**，防止伪装管理员颜色） |
-| `colorCode` | 展示时统一套的颜色码 |
-
-## 命令
-
-使用 `/vtitle`。兼容名 `/title` 仅在未被占用时注册，可能仍由原版命令处理。
-
-| 命令 | 说明 | 节点 | 默认 |
-|---|---|---|---|
-| `/vtitle` | 打开称号 GUI | `voidkit.command.title` | 🟢 |
-| `/vtitle list` | 列出全部称号 | 同上 | 🟢 |
-| `/vtitle set <id>` | 佩戴称号（还需**拥有**该称号） | 同上 | 🟢 |
-| `/vtitle clear` | 清空自己的称号 | 同上 | 🟢 |
-| `/vtitle custom <文本>` | 自定义称号（需开启 `custom.enabled`） | `voidkit.command.title` + `custom.permission`（默认 `voidkit.title.custom`） | 🔴 |
-
-> 称号的**拥有条件**由 `titles.json` 里每个称号自己的 `permission` 字段决定
-> （留空 = 人人可用），不在命令这一层。
-
-## 权限节点
-
-| 节点 | 说明 | 默认 |
-|---|---|---|
-| `voidkit.command.title` | 打开 GUI / 佩戴 / 查看称号 | 🟢 公开 |
-| `voidkit.title.custom` | 使用自定义称号 | 🔴 |
-| `voidkit.title.vip` / `.builder` / `.admin` | 示例称号的**拥有条件**（在 `titles.json` 里配，可自定义） | — |
+执行 `/vk reload`，授权 `voidkit.title.guide` 后用 `/vtitle set guide` 验证。若界面已选中但聊天看不到，请检查[聊天格式](./display.md)是否包含 `%title%`。

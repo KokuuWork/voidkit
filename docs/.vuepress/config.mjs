@@ -57,7 +57,8 @@ export default defineUserConfig({
       { text: '模块', link: '/modules/' },
       { text: '反作弊', link: '/anticheat/' },
       { text: '审计', link: '/audit/' },
-      { text: '旧版面板', link: '/panel/' },
+      { text: 'Hub', link: '/panel/' },
+      { text: '版本下载', link: '/guide/versions.md' },
       { text: '开发', link: '/dev/' },
     ],
 
@@ -75,6 +76,7 @@ export default defineUserConfig({
             '/guide/text.md',
             '/guide/architecture.md',
             '/guide/faq.md',
+            '/release/mcmod-publish.md',
           ],
         },
       ],
@@ -84,17 +86,17 @@ export default defineUserConfig({
           children: ['/modules/README.md'],
         },
         {
-          text: '内核',
+          text: '必装模块',
           children: ['/modules/core.md'],
         },
         {
-          text: '插件',
+          text: '可选模块与功能',
           children: [
             '/modules/essentials.md',
-            '/modules/display.md',
             '/modules/perm.md',
-            '/modules/title.md',
             '/modules/economy.md',
+            '/modules/display.md',
+            '/modules/title.md',
             '/modules/utility.md',
             '/modules/web.md',
           ],
@@ -109,7 +111,7 @@ export default defineUserConfig({
       '/audit/': [
         {
           text: '审计（VoidkitInspector）',
-          children: ['/audit/README.md'],
+          children: ['/audit/README.md', '/audit/containers.md'],
         },
       ],
       '/panel/': [

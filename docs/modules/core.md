@@ -1,78 +1,56 @@
-# 内核（voidkit_core）
+# 内核与玩家档案
 
-```
-mods/voidkit_core-0.1.0-beta.6+mc1.21.1-neoforge.jar
-```
+`voidkit_core` 提供管理命令、玩家档案、配置读写和占位符。`core` 始终启用，`player-tracking` 负责玩家进出服记录。其他包向内核登记各自的功能、命令和接口。
 
-**每个服务器都必须装它。** 它是套件唯一的「必需件」，其余插件全部依赖它。
+## 检查服务器
 
-## 它做什么
+游戏内使用 `/vk`，也可用 `/voidkit` 进入同一套管理命令。入口检查 `voidkit.admin`。没有启用[权限管理](./perm.md)时，默认由原版权限等级 2 及以上的玩家管理。控制台使用 `vk status` 这样的写法。
 
-内核管理共享数据，并为各模块提供以下服务。
+| 命令 | 何时使用 |
+| --- | --- |
+| `/vk status` | 检查内核运行状态 |
+| `/vk features` | 对照已加载功能、来源和开关 |
+| `/vk features <id> on` 或 `off` | 修改指定功能并保存开关 |
+| `/vk placeholders` | 查本服能解析的占位符 |
+| `/vk reload` | 修改配置后重读，留意失败的模块名 |
+| `/vk save` | 主动保存内核数据，检查是否有文件写入失败 |
+| `/vk api` | 查看[管理接口](./web.md)监听状态 |
+| `/vk token` | 查看管理令牌，只在受信任环境执行 |
 
-| 能力 | 说明 |
-|---|---|
-| **插件契约与生命周期** | `Feature` —— 每个功能单元的开关、命令、API 路由、生命周期回调 |
-| **跨插件服务注册表** | `VoidkitServices` —— 供插件查找权限、经济等服务 |
-| **数据存储** | 玩家档案（`PlayerProfile`）、全局数据、上下线日志、IP 记录 |
-| **文本与变量** | 颜色解析、`%变量%` 系统（`PlaceholderRegistry`） |
-| **多语言** | 中文原文为 key 的词表，缺词条自动回退中文 |
-| **平台适配层** | `core.platform` —— 收口加载器/版本差异，为移植铺路 |
-| **API 登记表** | `ApiRouter` —— 纯数据登记，**内核里没有一行 HTTP 代码** |
+例如暂时关闭传送申请，再恢复服务。每次切换后让普通玩家检查 `/tpa` 是否可用。
 
-## 内置功能
-
-| Feature id | 说明 | 默认 |
-|---|---|---|
-| `core` | 内核本体（命令 `/vk`、配置、数据落盘） | 开 |
-| `player-tracking` | 玩家上下线记录 + IP 历史 | 开 |
-
-## 命令
-
-| 命令 | 说明 |
-|---|---|
-| `/vk reload` | 重读支持[热重载的配置](../guide/config.md) |
-| `/vk save` | 保存玩家档案和全局数据，失败时报告数量及前五个文件，详情见日志 |
-| `/vk token` | 查看管理 API 令牌 |
-| `/vk status` | 运行状态 |
-| `/vk features` | 查看功能 ID 与开关状态 |
-| `/vk features <id> on\|off` | 保存开关、重载并检查状态。`core` 不可切换 |
-| `/vk api` | 管理 API（`remote-api` 模块）监听状态 |
-| `/vk placeholders` | 列出全部变量 |
-
-> 主命令是**简写 `/vk`**；全名 **`/voidkit`** 等价（同一棵命令树），脚本里想写清楚就用全名。
-
-## 配置
-
-`voidkit/core/config.json`：
-
-| 字段 | 说明 |
-|---|---|
-| `language` | `zh_cn` / `en_us` |
-| `features` | 模块开关表 |
-| `worldNames` | 维度显示名（支持颜色码）—— 见 [配置文件](../guide/config.md#worldnames-给世界起中文名) |
-| `recordIps` | 是否记录 IP |
-| `maxJoinLogEntries` | 上下线日志条数上限 |
-| `autoSaveSeconds` | 兜底自动落盘间隔 |
-
-## 数据目录
-
-```
-voidkit/
-└── core/
-    ├── config.json
-    └── data/
-        ├── players/    玩家档案（家的位置、余额外的档案信息、当前称号等）
-        ├── logs/       上下线日志（JSONL，滚动）
-        └── ...
+```text
+/vk features tpa off
+/vk features
+/vk features tpa on
 ```
 
-## 为什么只有它打包 Kotlin 运行时
+安装或移除模组需要停服操作并重新启动。配置重载只处理已经加载的功能。改变 Web 监听地址或端口后也应重启并重新核对监听状态。
 
-内核用 [jarJar](https://github.com/MinecraftForge/jarjar) 把 Kotlin 标准库嵌进自己的 jar，
-其余插件共享它。
+## 给在线玩家分组
 
-## 管理员权限
+启用 Essentials 的 `permissions` 后，可用下列快捷命令。第一条会更换主组。后两条分别添加和移除个人节点，移除后玩家仍可能通过组得到相同权限。
 
-`voidkit.admin` 适用于 `/vk` 和部分管理工具。其他命令可能单独检查[专用节点](../guide/permissions.md)。
-没装/关掉权限模块（在 `voidkit_essentials` 里）时，**原版 OP** 自动拥有。
+```text
+/vk group Alex vip
+/vk perm add Alex voidkit.command.fly
+/vk perm del Alex voidkit.command.fly
+```
+
+要保留主组并增加附加组、设定期限或明确拒绝权限，请用 [`/perm`](./perm.md)。
+
+## 配置与备份
+
+编辑 `voidkit/core/config.json` 前先保存副本。只改需要的字段，保留其他功能的设置。
+
+| 字段 | 用途 |
+| --- | --- |
+| `language`、`worldNames` | 设置提示语言和维度显示名 |
+| `features` | 以功能 ID 为键的布尔值，未指定时使用该功能默认值 |
+| `autoSaveSeconds` | 档案自动保存间隔，默认 300 秒 |
+| `recordIps` | 默认记录 IP，可按隐私要求关闭后续记录 |
+| `maxJoinLogEntries` | 进服记录条数上限，默认 20000 |
+
+`voidkit/core/data/players/` 按 UUID 保存玩家档案。`global.json` 保存共享数据，`logs/joins.jsonl` 保存进服记录，两者都在 `voidkit/core/data/` 下。关闭 IP 记录后仍应妥善保护已有档案。
+
+做完整备份时先执行 `/vk save`，确认没有写入错误，再正常停服，连同世界目录一起备份整个 `voidkit/`。权限、经济和展示配置分目录保存，单独复制玩家档案无法恢复整套设置。

@@ -1,49 +1,66 @@
-# Voidkit Inspector · 操作审计
+# Inspector 操作审计
 
-在模组服中按玩家、时间和位置查找破坏与容器变化。管理员可以预览符合保护条件的方块回滚，并在有效期内申请撤销。
+[下载 Inspector 0.1.0-beta.3](https://github.com/KokuuWork/voidkit-inspector/releases/tag/0.1.0-beta.3) · [容器实测清单](./containers.md) · [问题反馈](https://github.com/KokuuWork/voidkit-inspector/issues)
 
-[下载 0.1.0-beta.2](https://github.com/KokuuWork/voidkit-inspector/releases/tag/0.1.0-beta.2) · [主项目](https://github.com/KokuuWork/voidkit) · [问题反馈](https://github.com/KokuuWork/voidkit-inspector/issues)
+Inspector 安装在服务端。先装同一 Minecraft 版本和加载器的 [Voidkit Core](../guide/versions.md)，再选一个 Inspector JAR。支持 Forge 1.20.1、NeoForge 1.21.1 和 Forge 1.21.1。使用内置权限请配套主套件 0.1.0-beta.6。
 
-## 安装与升级
+## 查一个箱子
 
-仅安装到服务端，配套同一 Minecraft 版本、加载器的 `voidkit_core`。本次提供 Forge 1.20.1、NeoForge 1.21.1、Forge 1.21.1 三个包。保留旧配置和数据库路径，同目录只能存在一份 Inspector。
+站到箱子或钻石桶旁，对准它输入 `/coi here`。这是一次性检查，无需切换模式。需要连续查多个方块时用 `/coi on`，右键逐个检查，结束后用 `/coi off` 恢复正常开箱。`/inspect` 和 `/ins` 也可用。
 
-1. 让玩家退出，正常停服。备份世界、配置、模组、`voidkit/` 和自定义数据库目录，包括 SQLite 的 WAL 和 SHM 文件。备份含玩家信息，限制访问。
-2. 在隔离副本上换包，先查升级前的历史记录和测试玩家，再验证新记录及停服重启。默认数据库为 `voidkit/inspector/inspector.db`。首次打开会补充缺失的字段和回滚日志表。原有事件保留，老记录缺少的物品和槽位信息无法推导。
-3. 出现数据库异常或回档中断时，先停止写入。保留现状，核查 `vk_steps` 和世界备份。需要退版时恢复同一时间点的世界、插件与数据库，避免混用不同时间的账目和物品。
+| 想查什么 | 点击首排 | 结果怎么看 |
+|---|---|---|
+| 谁来过 | 第 5 格「开箱」 | 玩家打开容器的时间，开箱本身不能证明拿过东西 |
+| 谁拿走或放进了东西 | 第 3 格「取出」或第 4 格「放入」 | 指向图标看玩家、时间、数量、槽位和位置 |
+| 现在还剩什么 | 第 2 格「当前库存」 | 只读，列出有物品的可见槽位。需另授权限 |
+| 谁拆过这里、放过什么 | 第 6 格「破坏」或第 7 格「放置」 | 同一坐标先后摆放的不同方块会一起出现 |
+| 物品的状态是否变化 | 第 8、9 格「变化前」「变化后」 | 同一槽位的物品 ID 和数量不变、附加数据变化时成对记录 |
 
-## 查一次开箱记录
+首格回到「全部记录」。中间四行显示明细，每页最多 36 条。点击单条发到聊天栏，点底部书本发送整页，用箭头翻页。点时钟重新读取并回到第一页。
 
-默认查询从玩家当前位置开始。将下列示例的玩家名和坐标换成自己的。控制台需要明确世界和中心。
+**只看到放置和破坏时**，先用 `/coi off`，打开容器，放入一件测试物品并关箱，稍候再用 `/coi here`。同一次开箱中取走又放回原槽，净变化为零。若仍看不到记录，检查[容器范围与配置](./containers.md)。
 
-```text
-/inspect lookup u:Alex t:1h r:12 a:open --text
-/inspect lookup u:Alex t:1h r:12 a:take --text
-/inspect lookup world:minecraft:overworld x:0 y:64 z:0 r:10 --text
-```
+## 按时间和玩家查
 
-过滤器包括 `a:place`、`a:break`、`a:put`、`a:take`、`a:before` 和 `a:after`。物品和方块使用注册 ID。未知参数会报错。权限分为 `voidkit.inspector`、`voidkit.inspector.rollback` 和 `voidkit.inspector.purge`，所有子命令都需要基础节点 `voidkit.inspector`。预览和回滚另需 `voidkit.inspector.rollback`，清理另需 `voidkit.inspector.purge`。使用内置权限时请升级至主套件 0.1.0-beta.6，逐项复核授权。
-
-## 模组物品如何记录
-
-- 打开和关闭可定位到单个方块实体的容器时，保存槽位的持久化快照。支持直接暴露方块实体的槽和能解出实际方块实体的部分物品处理器。远程仓库、双箱、多方块、虚拟菜单和自定义网络存储不能一概定位。
-- Forge 1.20.1 使用物品 NBT，保留由模组写出的能力数据。1.21.1 使用当前注册表序列化物品组件。相同 ID 和数量下的状态变化会留下变化前、变化后两条记录。模组未持久化的运行状态和外部数据库内容无法凭物品复原。
-- 开关箱差异是这段时间内的净变化。多人操作、机器进出料和管道传输都有可能改变结果。记录中的玩家是打开界面的人，不能单凭差异处罚。掉落与拾取默认关闭。日志受黑名单、队列、速率、快照上限及保留天数限制。
-- 默认不跟踪每一次自然流动、树叶腐烂和火势蔓延。假玩家归因取决于模组触发的事件。序列化和部分过滤在服务器线程执行，SQLite 写入与查询使用后台线程。
-
-## 安全回滚
-
-先在副本上试跑。站在原位，先预览，再用相同参数确认。未知参数、权限变化、过期或状态冲突会阻止执行或跳过对应位置。
+下列命令依次查询附近 10 分钟内的取出、Alex 最近一小时放入的铁锭，以及指定位置附近的开箱记录。玩家省略位置时以自己为中心，默认半径 10 格。控制台须提供维度和三个坐标。
 
 ```text
-/inspect preview u:Alex t:15m r:8 a:break
-/inspect rollback u:Alex t:15m r:8 a:break
-/inspect rollback --undo
+/coi lookup t:10m r:12 a:take
+/coi lookup u:Alex t:1h r:8 a:put i:minecraft:iron_ingot --text
+/coi lookup world:minecraft:overworld x:0 y:64 z:0 r:5 a:open --text
 ```
 
-- 默认仅处理能确认原状态的简单方块，保护方块实体、机器、邻接危险结构和未加载区块。禁止强制覆盖机器。配置 `rollbackBlocksPerSecond` 默认每秒最多 512 个候选位置，实际写入会少于候选数。
-- 普通回滚不补物。确需补偿时，先核实原物品去向，再在预览和确认中同时使用 `a:take --restore-items`。**补物不会从取走者背包扣除物品**。若原物仍在，补偿会造成复制。
-- 补偿只对独占、单槽、可验证的普通单箱或木桶开放。拒绝附带额外状态的物品，模组材料默认也拒绝。只可把已在副本确认无绑定、无库存、无外部状态的普通材料完整 ID 放进 `restorePlainModItems`。机器命名空间保护仍然优先。旧记录缺少可靠证据时只供查询。
-- 撤销需未超过配置时限，并且当前状态仍然匹配。崩溃时世界保存与 SQLite 无法跨文件原子提交，结果不明时禁止自动重放。审计不能替代定期离线备份。
+- `--text` 在聊天栏逐行显示。悬停名称查看坐标、槽位和注册 ID，点击名称复制 ID。控制台直接打印位置和 ID。`/coi page` 取下一页，`p:20` 表示每页 20 条。
+- 物品、方块和生物名随客户端语言显示。简体中文客户端可使用模组自带的中文翻译。缺少翻译或模组已移除时可能显示英文或注册 ID。查询条件仍用注册 ID。名称不包含每件物品的自定义状态。
+- `a:break`、`a:place`、`a:before`、`a:after` 分别查破坏、放置、变化前、变化后。`/coi chain Alex` 查看玩家事件链。`/coi status` 检查审计状态。
 
-[反馈问题](https://github.com/KokuuWork/voidkit-inspector/issues)时请提供加载器、版本、复现步骤和脱敏日志。维护交流群 498700382。
+## 分配权限
+
+| 操作 | 所需节点 |
+|---|---|
+| 查历史、检查模式 | `voidkit.inspector` |
+| 查看附近单个容器的当前库存 | 基础查询权限加 `voidkit.inspector.contents` |
+| 预览、执行回滚及撤销 | 基础查询权限加 `voidkit.inspector.rollback` |
+| 用 `/coi purge 天数` 清除过期记录 | 基础查询权限加 `voidkit.inspector.purge` |
+
+先用非 OP 账号测试。仅查历史的账号不应获得通配权限。库存入口只对近距离、区块已加载、可识别的单点检查开放，范围查询不会显示库存。
+
+## 先预览，再回滚
+
+**在世界和数据库的副本上先验证。** 确认玩家、半径和时间窗，站在原地逐行执行前两条。第一条只预览，第二条会修改世界。第三条仅在需要撤销且仍在有效期内使用。
+
+```text
+/coi preview u:Alex t:15m r:8 a:break
+/coi rollback u:Alex t:15m r:8 a:break
+/coi rollback --undo
+```
+
+普通回滚只处理能核实状态的简单方块。机器、方块实体、危险邻接结构、未加载区域和证据不足的记录受保护。当前状态冲突时会跳过。权限、位置或条件变化后重新预览。
+
+**回滚方块不会补物。** 单独补物需要在预览和执行中同时指定 `a:take --restore-items`。只有证据完整的原版普通单箱和木桶才可能符合条件。补物不会从取走者背包扣除原物，未经核对可能造成复制。模组容器的存取记录只用于查证。[查看补物限制](./containers.md)
+
+## 保留原有数据库
+
+1. 让玩家退出并正常停服。备份世界、模组、配置、整个 `voidkit/` 和自定义数据库目录，保留 SQLite 的 WAL、SHM 附属文件。
+2. 在副本中替换 Inspector，保持原数据库路径，默认是 `voidkit/inspector/inspector.db`。检查一条已知的旧记录，再测试新存取和重启。beta.3 沿用 beta.2 的数据格式。老记录可以按现有翻译显示，过去漏记的操作无法补录。
+3. 遇到中断或数据库异常，先停止写入，保留现场并核对 `vk_steps` 和世界备份。世界存盘和 SQLite 提交无法保证同时完成。结果不明时不要反复执行回滚。退版时恢复同一时间点的世界、模组和数据库。

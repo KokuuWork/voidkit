@@ -42,8 +42,8 @@
 
 ## 独立组件
 
-- [Inspector · 操作审计](https://github.com/KokuuWork/voidkit-inspector/releases) 仅服务端安装。可按玩家、坐标和时间查记录。回滚前必须预览，机器和状态不明的资产受保护。[回滚与撤销说明](https://kokuuwork.github.io/voidkit/audit/)
-- [Guard · 反作弊](https://github.com/KokuuWork/voidkit-guard-oss/releases) 服务端和客户端分别下载。部署前阅读[采集边界与配置](https://kokuuwork.github.io/voidkit/anticheat/)，向玩家说明启用的检查、访问权限和保存期限。
+- [Inspector 0.1.0-beta.3 · 操作审计](https://github.com/KokuuWork/voidkit-inspector/releases/tag/0.1.0-beta.3) 仅服务端安装。对准容器用 `/coi here` 查历史和只读库存，名称跟随客户端语言。参阅[容器实测清单](https://kokuuwork.github.io/voidkit/audit/containers.html)及[回滚与撤销说明](https://kokuuwork.github.io/voidkit/audit/)。
+- [Guard 0.1.0-beta.2 · 反作弊](https://github.com/KokuuWork/voidkit-guard-oss/releases/tag/0.1.0-beta.2) 服务端和客户端分别下载。部署前阅读[采集边界与配置](https://kokuuwork.github.io/voidkit/anticheat/)，向玩家说明启用的检查、访问权限和保存期限。
 
 ## 参与维护
 
