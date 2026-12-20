@@ -7,7 +7,7 @@ plugins {
 // 全平台公共版本。改这里，五个子项目一起变。
 // ==============================================================
 ext {
-    voidkitVersion = '0.1.0-beta.6'
+    voidkitVersion = '0.1.0-beta.7'
     voidkitGroup = 'org.voidkit'
     voidkitAuthors = 'Kokuu Studio'
     voidkitLicense = 'MIT'

@@ -2,3 +2,5 @@
 dependencies {
     implementation project(':core')
 }
+
+sourceSets.test.runtimeClasspath += sourceSets.main.compileClasspath

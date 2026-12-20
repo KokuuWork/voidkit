@@ -8,6 +8,24 @@ import java.util.UUID
 import kotlin.test.*
 
 class PersistenceTest {
+    @Test fun invalidOrConcurrentFilesCannotBeReplacedByDefaults() {
+        val root = Files.createTempDirectory("vk-keep")
+        try {
+            ConfigFiles.init(root)
+            val file = root.resolve("custom.json")
+            for (bad in listOf("", "null", "{", "[]", "// 留给服主修复")) {
+                Files.writeString(file, bad)
+                assertFails { ConfigFiles.load("custom.json") { JsonObject() } }
+                assertEquals(bad, Files.readString(file))
+            }
+            Files.writeString(file, "{}")
+            assertFails { ConfigFiles.createMissing("custom.json", mapOf("x" to 1), emptyMap()) }
+            assertEquals("{}", Files.readString(file))
+        } finally {
+            root.toFile().deleteRecursively()
+        }
+    }
+
     @Test fun failedFilesRemainDirtyUntilRetry() {
         val root = Files.createTempDirectory("vk-save")
         val store = DataStore.init(root)

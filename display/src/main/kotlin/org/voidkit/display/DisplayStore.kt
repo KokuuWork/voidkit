@@ -32,13 +32,15 @@ object DisplayStore {
 
     /** 由 [VoidkitDisplay] 在服务端启动阶段调用。 */
     fun load() {
-        motd = loadOne(MOTD_FILE, DisplayComments.MOTD, { MotdConfig() }, MotdConfig::normalize)
-        tab = loadOne(TAB_FILE, DisplayComments.TAB, { TabConfig() }, TabConfig::normalize)
-        scoreboard = loadOne(
-            SCOREBOARD_FILE, DisplayComments.SCOREBOARD,
-            { ScoreboardConfig() }, ScoreboardConfig::normalize,
-        )
-        chat = loadOne(CHAT_FILE, DisplayComments.CHAT, { ChatConfig() }, ChatConfig::normalize)
+        // 四份都读取成功后一起切换。重载中途出错时继续使用上一套展示。
+        val nextMotd = loadOne(MOTD_FILE, DisplayComments.MOTD, { newMotd() }, MotdConfig::normalize)
+        val nextTab = loadOne(TAB_FILE, DisplayComments.TAB, { newTab() }, TabConfig::normalize)
+        val nextBoard = loadOne(SCOREBOARD_FILE, DisplayComments.SCOREBOARD, { newBoard() }, ScoreboardConfig::normalize)
+        val nextChat = loadOne(CHAT_FILE, DisplayComments.CHAT, { newChat() }, ChatConfig::normalize)
+        motd = nextMotd
+        tab = nextTab
+        scoreboard = nextBoard
+        chat = nextChat
 
         VoidkitCore.LOG.info(
             "展示层配置就绪：MOTD {} 套 / 记分牌 {} 套 / TAB {} / 聊天 {}",
@@ -71,9 +73,38 @@ object DisplayStore {
         noinline normalize: (T) -> Unit,
     ): T {
         val value = ConfigFiles.load(relative, T::class.java, comments, fallback)
-        // Gson 走 Unsafe 分配对象，Kotlin 的默认参数不生效 —— 加载后必须补一遍
         normalize(value)
-        ConfigFiles.save(relative, value, comments)
         return value
+    }
+
+    // 只在没有现有文件和旧版配置可迁移时使用。旧文件缺字段仍沿用原先的默认值。
+    private fun newMotd() = MotdConfig().apply {
+        variants.first().lines = mutableListOf("&b&l我的服务器", "&7欢迎加入，祝你玩得开心！")
+    }
+
+    private fun newTab() = TabConfig().apply {
+        header = mutableListOf("&b&l我的服务器", "&7在线人数 &a%online% &7/ &a%max%")
+        footer = mutableListOf(
+            "&7延迟 &f%ping% 毫秒    &7游玩时长 &f%playtime%",
+            "&7%date%  %time%"
+        )
+    }
+
+    private fun newBoard() = ScoreboardConfig().apply {
+        boards.first().apply {
+            title = "&b&l我的服务器"
+            lines = mutableListOf(
+                "&7玩家  &f%player%",
+                "&7世界  &a%world%",
+                "&7等级  &e%level%",
+                "&7在线  &f%online% &7/ &f%max%",
+                "&7延迟  &f%ping% 毫秒"
+            )
+        }
+    }
+
+    private fun newChat() = ChatConfig().apply {
+        format = "%prefix% %title%&b{name}&r &8» &f{message}"
+        nameHover = mutableListOf("&b%player%", "&7等级 &e%level%", "&7游玩时长 &f%playtime%", "&a点击名字申请传送到对方身边")
     }
 }

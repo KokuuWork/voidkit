@@ -79,33 +79,34 @@ object ConfigFiles {
         noinline fallback: () -> T,
     ): T = load(relative, T::class.java, comments, fallback)
 
-    /**
-     * 读取 [relative]；文件不存在或解析失败时用 [fallback] 生成默认值并**立刻落盘**，
-     * 这样使用者总能打开文件看到全部可配置项（以及每一项的中文说明）。
-     */
+    /** 旧文件内容无效时终止本次加载，绝不把读取失败当成首次安装。 */
     fun <T : Any> load(
         relative: String,
         type: Class<T>,
         comments: Map<String, String> = emptyMap(),
         fallback: () -> T,
     ): T {
-        val file = resolve(relative)
-        if (Files.isRegularFile(file)) {
-            runCatching {
-                val text = Files.readString(file, Charsets.UTF_8)
-                // 文件是带注释的 —— 先剥掉，否则 Gson 直接解析失败并静默退回默认值
-                gson.fromJson(CommentedJson.stripComments(text), type)?.let { return it }
-            }.onFailure { VoidkitCore.LOG.warn("读取 {} 失败，改用默认值：{}", relative, it.message) }
+        readExisting(relative, type)?.let { return it }
+        val legacy = if (relative.startsWith("display/"))
+            org.voidkit.core.config.LegacyConfig.display(relative) else null
+        val value = if (legacy == null) fallback() else requireNotNull(gson.fromJson(legacy, type)) {
+            "$relative 的旧配置无法迁移"
         }
-        val created = if (Files.notExists(file) && relative.startsWith("display/")) {
-            org.voidkit.core.config.LegacyConfig.display(relative)?.let {
-                runCatching { gson.fromJson(it, type) }
-                    .onFailure { error -> VoidkitCore.LOG.warn("旧配置 {} 不兼容：{}", relative, error.message) }
-                    .getOrNull()
-            } ?: fallback()
-        } else fallback()
-        save(relative, created, comments)
-        return created
+        createMissing(relative, value, comments)
+        return value
+    }
+
+    /** 只创建新文件。发布前若目标已出现，保留它并让管理员重新加载。 */
+    fun createMissing(relative: String, value: Any, comments: Map<String, String>) {
+        val file = resolve(relative)
+        Files.createDirectories(file.parent)
+        val tmp = Files.createTempFile(file.parent, ".voidkit-", ".tmp")
+        try {
+            Files.writeString(tmp, CommentedJson.write(gson.toJsonTree(value), comments), Charsets.UTF_8)
+            Files.move(tmp, file)
+        } finally {
+            Files.deleteIfExists(tmp)
+        }
     }
 
     fun save(relative: String, value: Any, comments: Map<String, String> = emptyMap()) {
@@ -114,9 +115,13 @@ object ConfigFiles {
 
     fun <T : Any> readExisting(relative: String, type: Class<T>): T? {
         val file = resolve(relative)
-        if (Files.notExists(file)) return null
-        val text = CommentedJson.stripComments(Files.readString(file))
-        return requireNotNull(gson.fromJson(text, type)) { "$relative 内容为空" }
+        if (Files.notExists(file, java.nio.file.LinkOption.NOFOLLOW_LINKS)) return null
+        try {
+            val text = CommentedJson.stripComments(Files.readString(file))
+            return requireNotNull(gson.fromJson(text, type)) { "内容为空" }
+        } catch (ex: Exception) {
+            throw IllegalStateException("无法读取 $relative，已保留原文件，请检查格式和权限", ex)
+        }
     }
 
     fun saveChecked(relative: String, value: Any, comments: Map<String, String>): Boolean {

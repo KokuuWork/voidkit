@@ -30,8 +30,8 @@ object DisplayComments {
     val TAB: Map<String, String> = mapOf(
         "enabled" to "是否启用自定义 TAB 玩家列表（顶栏 / 底栏）。",
         "updateSeconds" to "刷新间隔（秒）。",
-        "header" to "列表顶部的文字，可以写多行。支持 & 颜色码、%变量% 与 [文字](动作) 可点击语法。",
-        "footer" to "列表底部的文字，可以写多行。语法同 header。",
+        "header" to "按 Tab 后显示在玩家名单上方。改第一行的服名即可。%online% 是在线人数，%max% 是人数上限。",
+        "footer" to "玩家名单下方的信息。%ping% 是延迟，%playtime% 是游玩时长。",
         "useGroupPrefix" to "是否把权限组的前缀/后缀显示到 TAB 玩家名上（例如 [管理] 玩家名）。\n" +
             "用原版队伍机制实现，所以只能按组统一，没法给每个玩家写不同格式。",
     )
@@ -41,7 +41,7 @@ object DisplayComments {
         "updateSeconds" to "刷新间隔（秒）。每个玩家的侧边栏是独立的，所以 %ping% 这类变量互不干扰。",
         "boards" to "可以配多套看板。玩家看到优先级最高的、且他有权限的那一套。",
         "boards[].id" to "这套看板的标识，仅用于日志和面板识别。",
-        "boards[].title" to "侧边栏顶部的标题。",
+        "boards[].title" to "改这里的中文即可换记分板标题，例如 &b&l星河生存服。&b 是青色，&l 是粗体。",
         "boards[].lines" to "侧边栏内容，从上到下排列，最多 15 行（原版限制）。\n" +
             "支持 %变量%。注意有些行是空行占位也要写 \"\" —— 留空会被客户端折叠掉。\n" +
             "⚠️ 原版记分牌不支持点击事件，所以这里写 [文字](run:/命令) 不会生效。",
@@ -55,7 +55,7 @@ object DisplayComments {
             "\n" +
             "【可用占位符】（写错会原样显示，方便排查）\n" +
             "  {name}     玩家名            {message}  玩家说的话        {world}   所在世界\n" +
-            "  %group%    权限组名          %prefix%   组前缀(带颜色)    %title%   称号*（需 voidkit_title）\n" +
+            "  %group%    权限组名          %prefix%   组前缀(带颜色)    %title%   称号*（随展示模块提供）\n" +
             "  %level%    经验等级          %playtime% 在线时长          %ping%    延迟\n" +
             "  %health%   当前血量          %max_health% 最大血量        %food%    饱食度\n" +
             "  %x% %y% %z% 坐标             %online%   在线人数          %max%     人数上限\n" +
@@ -63,7 +63,7 @@ object DisplayComments {
             "  %homes%    家的数量          %uptime%   开服时长\n" +
             "\n" +
             "【示例】\n" +
-            "  \"&8[&6%group%&8][&aLv%level%&8] %title%&b{name} &8» &f{message}\"        ← 默认\n" +
+            "  \"&8[&6%group%&8][&aLv%level%&8] %title%&b{name} &8» &f{message}\"        ← 示例\n" +
             "  \"%prefix%[&f{name}&r](suggest:/msg {name} \"&7点击私聊\") &8» &f{message}\"  ← 名字可点私聊\n" +
             "\n" +
             "支持 [文字](动作) 可点击语法（run:/suggest:/url:/copy:）；\n" +
