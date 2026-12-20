@@ -1,7 +1,7 @@
 # web（管理 API 桥）
 
 ```
-mods/voidkit_web-0.1.0-beta.5+mc1.21.1-neoforge.jar      ← 可选
+mods/voidkit_web-0.1.0-beta.6+mc1.21.1-neoforge.jar      ← 可选
 ```
 
 服务器管理 API 的**桥接**：把各模块登记在 `ApiRouter` 里的路由，通过一个轻量
@@ -56,9 +56,9 @@ HTTP 服务暴露出来，供 [管理平台](../panel/) 消费。
 
 | 前缀 | 来源 |
 |---|---|
-| `/api/motd` `/api/tab` `/api/scoreboard` `/api/chat` | display |
+| `/api/motd` `/api/tab` `/api/scoreboard` `/api/chat/format` | display |
 | `/api/perf` | utility |
-| `/api/inspector/*` | 审计（voidkit_inspector） |
+| `/api/inspector/lookup` | 审计（voidkit_inspector） |
 | `/api/guard/*` | 反作弊（voidkit_guard） |
 
 `/vk api` 可查看管理 API 的监听状态（监听地址 / 端口 / 限流）。

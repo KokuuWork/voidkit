@@ -24,7 +24,7 @@ hub/            ← 本仓库内的 Go 程序，与 JVM 无关
 
 ## 快速开始
 
-不想自己编译？`0.1.0-beta.5` 发布里会附带 **3 平台的预编译二进制**
+不想自己编译？`0.1.0-beta.6` 发布里会附带 **3 平台的预编译二进制**
 （`voidkithub-windows-amd64.exe` / `voidkithub-linux-amd64` / `voidkithub-darwin-arm64`），
 下载后 `chmod +x` 直接跑。
 
