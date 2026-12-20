@@ -58,6 +58,7 @@ object ApiDefaults {
                         "name", feature.displayName,
                         "description", feature.description,
                         "enabled", feature.enabled,
+                        "failure", PluginRegistry.failure(feature.id),
                         "defaultEnabled", feature.defaultEnabled
                     )
                 )
@@ -184,6 +185,7 @@ object ApiDefaults {
             val body = request.bodyJson()
             val minutes = body.get("minutes")?.takeIf { !it.isJsonNull }?.asInt ?: 0
             val reason = body.get("reason")?.takeIf { !it.isJsonNull && it.isJsonPrimitive }?.asString ?: ""
+            require(minutes >= 0) { "禁言时长不能为负数" }
             val until = if (minutes > 0) System.currentTimeMillis() + minutes * 60_000L else 0L
 
             ApiServer.get().onServer {
@@ -266,6 +268,8 @@ object ApiDefaults {
                     "apiRateLimitPerSecond", web.rateLimitPerSecond,
                     // 内核自己的配置
                     "language", c.language,
+                    "features", c.features,
+                    "worldNames", c.worldNames,
                     "recordIps", c.recordIps,
                     "maxJoinLogEntries", c.maxJoinLogEntries,
                     "autoSaveSeconds", c.autoSaveSeconds

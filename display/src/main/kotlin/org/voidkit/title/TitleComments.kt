@@ -9,7 +9,7 @@ package org.voidkit.title
 object TitleComments {
 
     val TITLES: Map<String, String> = mapOf(
-        "titles" to "称号定义。key 是称号 id，用在 /title set <id> 里。\n" +
+        "titles" to "称号定义。key 是称号 id，用在 /vtitle set <id> 里。\n" +
             "\n" +
             "每个称号的字段：\n" +
             "  display      显示文本，支持 & 颜色码，例如 \"&6[VIP]\"\n" +
@@ -25,7 +25,7 @@ object TitleComments {
         "titles.vip" to "示例：需要 voidkit.title.vip 权限节点才能佩戴。",
         "titles.builder" to "示例：建筑师。",
         "titles.admin" to "示例：管理团队。",
-        "custom" to "自定义称号：让玩家用 /title custom <文本> 自己写称号。\n" +
+        "custom" to "自定义称号：让玩家用 /vtitle custom <文本> 自己写称号。\n" +
             "防滥用：限制显示宽度、字符白名单、默认禁止颜色码（防止伪装管理员颜色）。",
         "custom.enabled" to "是否启用自定义称号功能。",
         "custom.permission" to "使用自定义称号需要的权限节点。",

@@ -94,6 +94,7 @@ class MenuFeature : Feature() {
             return
         }
 
+        MenuNav.clear(player)
         e.canceled = true
         MenuFeatureOpener.open(player, opener.menu)
     }

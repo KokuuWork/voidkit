@@ -65,7 +65,18 @@ class PermissionFeature : Feature() {
         PermissionStore.flushIfDirty()
     }
 
-    override fun onServerStop(server: MinecraftServer) = PermissionStore.saveAll()
+    override fun onServerAboutToStart(server: MinecraftServer) {
+        PermissionStore.load()
+        org.voidkit.core.api.VoidkitServices.installPermission(PermissionManager)
+    }
+
+    override fun onServerStop(server: MinecraftServer) {
+        val services = org.voidkit.core.api.VoidkitServices
+        if (services.permission() === PermissionManager) {
+            services.installPermission(org.voidkit.core.api.VanillaPermissionProvider)
+            PermissionStore.flushIfDirty()
+        }
+    }
 
     override fun onReload(server: MinecraftServer) {
         // 先落盘、再重读。反过来的话，「刚用 /perm 改完、立刻 /vk reload」会把那一秒内
@@ -339,7 +350,7 @@ class PermissionFeature : Feature() {
         val tempLines = data.tempPermissions
             .filter { it.node.isNotBlank() }
             .map { temp ->
-                val state = if (temp.until in 1 until now) "已过期" else "生效中"
+                val state = if (temp.until in 1..now) "已过期" else "生效中"
                 "&7· &f${temp.node} &8($state${if (temp.until > 0) "，至 ${java.text.SimpleDateFormat("MM-dd HH:mm").format(java.util.Date(temp.until))}" else ""})"
             }
 
@@ -555,6 +566,18 @@ class PermissionFeature : Feature() {
     // ---------- API ----------
 
     override fun registerApi(router: ApiRouter) {
+        router.post("/api/players/{key}/group") { request ->
+            val profile = org.voidkit.core.api.PlayerViews.resolve(request.param("key"))
+                ?: throw IllegalArgumentException("找不到玩家")
+            val group = request.requireField("group").get("group").asString.trim()
+            val uuid = java.util.UUID.fromString(profile.uuid)
+            require(PermissionManager.setGroup(uuid, group)) { "权限组不存在" }
+            PermissionStore.flushIfDirty()
+            val server = org.voidkit.core.api.VoidkitServer.require()
+            server.playerList.getPlayer(uuid)?.let { server.commands.sendCommands(it) }
+            ApiJson.obj("ok", true, "group", group, "player", profile.lastName)
+        }
+
         router.get("/api/permissions/groups") { _ ->
             ApiJson.obj(
                 "ok", true,

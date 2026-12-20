@@ -101,7 +101,6 @@ class DataStore private constructor(private val root: Path) {
             if (name != profile.lastName) {
                 profile.addKnownName(profile.lastName)
                 profile.lastName = name
-                profile.addKnownName(name)
                 markDirty()
             }
             names[name.lowercase()] = uuid
@@ -152,9 +151,9 @@ class DataStore private constructor(private val root: Path) {
             ?: return null
 
         profile.normalize()
-        if (profile.uuid.isBlank()) profile.uuid = uuid.toString()
+        profile.uuid = uuid.toString()
         if (profile.lastName.isNotBlank()) names[profile.lastName.lowercase()] = uuid
-        profile.knownNames.forEach { names[it.lowercase()] = uuid }
+        profile.knownNames.forEach { names.putIfAbsent(it.lowercase(), uuid) }
         return profile
     }
 

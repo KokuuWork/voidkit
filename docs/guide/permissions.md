@@ -1,11 +1,12 @@
 # 权限节点参考
 
-Voidkit 的权限分成**两类**，判定方式不同 —— 理解这一点，后面所有节点都不用背。
+授权时先看命令检查哪些节点。下表按未触发 OP 放行的玩家说明。
 
 | 类型 | 判定 | 默认 | 典型 |
 |---|---|---|---|
 | **玩家命令** | 直接查节点；节点若被登记为「公开」则**默认放行** | 开放 | `/warp` `/spawn` `/home` `/tpa` |
-| **管理命令** | `voidkit.admin`（或原版 OP）**或**该命令自己的节点，任一命中即放行 | 关闭 | `/setwarp` `/setspawn` `/tphere` |
+| **部分管理命令** | `voidkit.admin` 或命令自己的节点，任一命中即放行 | 关闭 | `/setwarp` `/setspawn` `/tphere` |
+| **专用权限** | 直接检查指定节点，仍要满足父命令要求 | 关闭 | `/eco` `/announce` `/vperf` |
 
 ## 公开节点：默认开、可关闭
 
@@ -23,7 +24,7 @@ Voidkit 的权限分成**两类**，判定方式不同 —— 理解这一点，
 ```
 
 > ⚠️ 否定（`-节点`）**优先于**公开默认值 —— 判定顺序是
-> 「玩家节点 → 各组按权重 → **公开节点** → 默认值」。
+> 「OP 放行（如启用）→ 玩家节点 → 各组按权重 → **公开节点** → 默认值」。同一玩家或同一组内有多条匹配时，最后一条生效。
 > 所以公开节点只是「没配置时的默认值」，不是「绕过权限」。
 
 ### 没装权限模块时怎么算？
@@ -40,38 +41,39 @@ Voidkit 的权限分成**两类**，判定方式不同 —— 理解这一点，
 
 ## 公开节点一览
 
+`/tablinks` 仅限游戏内玩家使用，无独立权限节点。
+
 | 节点 | 命令 | 模块 |
 |---|---|---|
 | `voidkit.command.home` | `/sethome` `/home` `/delhome` `/homes` | essentials |
 | `voidkit.command.warp` | `/warp` `/warps` | essentials |
 | `voidkit.command.spawn` | `/spawn` | essentials |
-| `voidkit.command.back` | `/back` `/return` | essentials |
+| `voidkit.command.back` | `/back` | essentials |
 | `voidkit.command.tpa` | `/tpa` `/tpahere` `/tpaccept` `/tpdeny` `/tpacancel` | essentials |
 | `voidkit.command.info` | `/who` `/seen` `/playtime` `/tps` | essentials |
 | `voidkit.command.hat` | `/hat` | essentials |
 | `voidkit.command.enderchest` | `/enderchest`（打开自己的） | essentials |
 | `voidkit.command.workbench` | `/workbench` | essentials |
-| `voidkit.command.title` | `/title` `/title list` `/title set` `/title clear` | title |
-| `voidkit.menu.use` | `/menu [名字]`、右键绑定物品 | display |
+| `voidkit.command.title` | `/vtitle` `/vtitle list` `/vtitle set` `/vtitle clear` | title |
+| `voidkit.menu.use` | `/menu [名字]`、右键绑定物品（可另配节点） | display |
 | `voidkit.economy.balance` | `/balance` `/bal` `/baltop` | economy |
 | `voidkit.economy.pay` | `/pay` | economy |
-| `voidkit.economy.value` | `/worth` `/value` | economy |
+| `voidkit.economy.value` | `/worth` `/value <ID>` | economy |
 | `voidkit.economy.sell` | `/sell` | economy |
 | `voidkit.economy.shop` | `/shop` | economy |
-| `voidkit.clearlag.trash` | `/trash` | utility |
+| `voidkit.clearlag.trash` | `/trash` 和 `/trash public`，个人箱仅本人可取 | utility |
 | `voidkit.chat.color` | 在聊天里使用 `&` 颜色码 | display |
 | `voidkit.chat.placeholder` | 在聊天里使用 `%变量%` | display |
 
 ## 管理节点一览
 
-默认**关闭**。给某人 `voidkit.admin` 他会拿到下面**全部**命令；
-也可以只发其中某一条（例如只给某组 `/setspawn`）。
+默认不公开。`voidkit.admin` 不会自动授予全部专用权限。启用权限模块且 `opBypass` 开启时，等级 ≥ 2 的 OP 可直接通过节点检查。
 
 ### 总节点
 
 | 节点 | 说明 |
 |---|---|
-| `voidkit.admin` | 管理总节点。核心管理命令 + 所有管理子命令。原版 OP（等级 ≥2）等价 |
+| `voidkit.admin` | `/vk`、`/perm` 管理操作及明确接受该节点的管理工具 |
 
 ### essentials
 
@@ -86,7 +88,7 @@ Voidkit 的权限分成**两类**，判定方式不同 —— 理解这一点，
 | `voidkit.command.feed` | `/feed` |
 | `voidkit.command.speed` | `/speed` |
 | `voidkit.command.vanish` | `/vanish` `/v` |
-| `voidkit.command.enderchest` | `/enderchest <玩家>`（看别人） |
+| `voidkit.command.enderchest` | `/enderchest <玩家>`（看别人还需 `voidkit.admin`） |
 | `voidkit.command.invsee` | `/invsee <玩家>` |
 | `voidkit.command.broadcast` | `/broadcast` |
 | `voidkit.command.mute` | `/mute` `/unmute` |
@@ -102,14 +104,14 @@ Voidkit 的权限分成**两类**，判定方式不同 —— 理解这一点，
 | 节点 | 命令 / 用途 | 模块 |
 |---|---|---|
 | `voidkit.announce` | `/announce` | display |
-| `voidkit.menu` | `/menu list` `/menu reload` `/menu open <玩家> <菜单>` | display |
-| `voidkit.title.custom` | `/title custom <文本>` | title |
+| `voidkit.menu` | `/menu list` `/menu reload` `/menu open <玩家> <菜单>`。也可用 `voidkit.admin` 管理，无需另授 `voidkit.menu.use` | display |
+| `voidkit.title.custom` | `/vtitle custom <文本>` 默认专用节点，还需 `voidkit.command.title` 并启用自定义称号 | title |
 | `voidkit.title.vip` / `.builder` / `.admin` | 示例：称号的**拥有条件** | title |
 | `voidkit.economy.balance.others` | `/balance <玩家>`（查**他人**余额） | economy |
 | `voidkit.economy.admin` | `/eco give\|take\|set` | economy |
 | `voidkit.clearlag` | `/clearlag` `/clearlag status` `/clearlag test` | utility |
-| `voidkit.clearlag.clear` | 清空垃圾桶（`/trash` 界面里的「清空」按钮） | utility |
-| `voidkit.perf` | `/perf` `/perf chunks` | utility |
+| `voidkit.clearlag.clear` | 清空公共箱，不适用于个人箱 | utility |
+| `voidkit.perf` | `/vperf` `/vperf chunks` | utility |
 | `voidkit.perf.notify` | 接收 TPS/MSPT 超阈值提醒 | utility |
 
 ### 独立模块
@@ -126,7 +128,7 @@ Voidkit 的权限分成**两类**，判定方式不同 —— 理解这一点，
 | `voidkit.guard.key` | `/guard key rotate\|export`（🚨 **不可逆**：旧客户端立即全失效） | 反作弊 |
 | `voidkit.guard.fence` | `/guard fence import` | 反作弊 |
 | `voidkit.inspector` | `/inspect` `/inspect here\|lookup\|page\|chain\|status`（**只读**） | [审计](../audit/) |
-| `voidkit.inspector.rollback` | `/inspect preview` `/inspect rollback`（会**改世界**） | 审计 |
+| `voidkit.inspector.rollback` | `/inspect preview` 预览，`/inspect rollback` 执行时修改世界 | 审计 |
 | `voidkit.inspector.purge` | `/inspect purge <天>`（会**删历史**） | 审计 |
 
 ## 常见配置
@@ -143,7 +145,7 @@ Voidkit 的权限分成**两类**，判定方式不同 —— 理解这一点，
 { "groups": { "default": { "permissions": ["-voidkit.command.warp"] } } }
 ```
 
-**管理员组一把梭：**
+**全权限组示例**（`*` 会匹配敏感节点，请谨慎授予）
 
 ```jsonc
 { "groups": { "admin": { "permissions": ["*"] } } }

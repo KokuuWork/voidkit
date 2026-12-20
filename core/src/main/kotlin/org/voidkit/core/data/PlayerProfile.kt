@@ -47,6 +47,9 @@ class PlayerProfile {
     /** /back 目标。 */
     var back: StoredLocation? = null
 
+    @Transient
+    var lastTeleportMs: Long = 0L
+
     // ---------- 权限 / 状态 ----------
     var group: String = "default"
 
@@ -58,7 +61,7 @@ class PlayerProfile {
     /** 当前佩戴的称号 id（对应 `titles.json` 里的 key）；空 = 不显示称号。 */
     var activeTitle: String = ""
 
-    /** 玩家自定义称号文本（/title custom 设置）；非空时优先于 [activeTitle] 显示。 */
+    /** 玩家自定义称号文本（/vtitle custom 设置）；非空时优先于 [activeTitle] 显示。 */
     var customTitle: String = ""
 
     var vanished: Boolean = false
@@ -76,10 +79,12 @@ class PlayerProfile {
         if (ips == null) ips = CopyOnWriteArrayList()
         if (homes == null) homes = ConcurrentHashMap()
         if (permissions == null) permissions = mutableListOf()
-        if (group.isBlank()) group = "default"
+        if (group.isNullOrBlank()) group = "default"
         if (activeTitle == null) activeTitle = ""
         if (customTitle == null) customTitle = ""
         ips.forEach { it.normalize() }
+        homes.entries.removeIf { it.value?.isValid() != true }
+        back = back?.takeIf { it.isValid() }
     }
 
     /** 记录一次 IP 访问，返回对应记录。 */
@@ -101,7 +106,7 @@ class PlayerProfile {
     fun displayName(): String = nickname.ifBlank { lastName }
 
     fun addKnownName(name: String?) {
-        if (name.isNullOrBlank() || name == lastName) return
+        if (name.isNullOrBlank()) return
         if (!knownNames.contains(name)) knownNames.add(name)
     }
 }

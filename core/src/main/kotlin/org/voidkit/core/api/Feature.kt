@@ -18,6 +18,7 @@ import org.voidkit.core.api.ApiRouter
 abstract class Feature {
 
     /** 由 [PluginRegistry] 按配置写入。 */
+    @Volatile
     var enabled: Boolean = false
 
     /**

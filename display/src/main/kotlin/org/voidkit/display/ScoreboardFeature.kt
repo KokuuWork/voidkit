@@ -5,7 +5,9 @@ import net.minecraft.server.MinecraftServer
 import net.minecraft.server.level.ServerPlayer
 import net.minecraft.world.scores.DisplaySlot
 import net.minecraft.world.scores.Objective
-import net.minecraft.world.scores.ScoreHolder
+import net.minecraft.network.protocol.game.ClientboundSetObjectivePacket
+import net.minecraft.network.protocol.game.ClientboundSetScorePacket
+import java.util.Optional
 import net.minecraft.world.scores.Scoreboard
 import net.minecraft.world.scores.criteria.ObjectiveCriteria
 import org.voidkit.core.VoidkitCore
@@ -20,24 +22,12 @@ import java.util.concurrent.ConcurrentHashMap
 import kotlin.math.max
 
 /**
- * 侧边栏记分牌。配置在 `display/scoreboard.json`，可以配**多套**。
- *
- * 每个玩家看到的是「他有权限的看板里优先级最高的那套」—— 比如默认玩家看基础信息，
- * VIP 看带额外信息的版本，管理员看带调试数据的版本。
- *
- * **每个玩家一个独立 objective**（`kc_<uuid前8位>`），再把
- * [ClientboundSetDisplayObjectivePacket] 单独推给他 —— 这是实现「每人侧边栏内容不同」的标准做法：
- * 行里可以直接写 `%ping%` `%playtime%` `%homes%` 这类只对该玩家成立的变量。
- *
- * 两个实现细节：
- *  - 行文本是 ScoreHolder 的名字（1.20.3 起记分牌用 `ScoreHolder` 而非 [net.minecraft.network.chat.Component]），
- *    所以**重复的行**会互相覆盖。这里给第 i 行追加 i 个不可见的 `§r`，既保证唯一又不影响观感。
- *  - 因为行是**纯字符串**，所以要显式把 `&a` 转成 `§a`（[Text.toSection]）；
- *    同理记分牌**不支持点击事件**，行里的 `[文字](run:/...)` 会被剥成普通文字。
- *  - 记分牌数据会被存档持久化，所以玩家退出时必须显式删掉自己的 objective，否则会越攒越多。
+ * 每位玩家的侧边栏只存在于当前游戏会话中。通过私有计分板生成数据包，
+ * 不改动服务端存档中的目标，也不向其他玩家广播个人数据。
  */
 class ScoreboardFeature : Feature() {
 
+    private val sidebar = Scoreboard()
     private var seconds = 0
 
     /** objective 名 → 上一轮的行（用于删掉这轮不再出现的行）。 */
@@ -86,9 +76,9 @@ class ScoreboardFeature : Feature() {
         val due = seconds % interval == 0
         if (!due && pending.isEmpty()) return
 
-        val scoreboard = server.scoreboard
+        val scoreboard = sidebar
         for (player in server.playerList.players) {
-            if (!due && !pending.remove(player.uuid.toString())) continue
+            if (!pending.remove(player.uuid.toString()) && !due) continue
             runCatching { render(scoreboard, server, player) }
                 .onFailure { VoidkitCore.LOG.warn("渲染 {} 的记分牌失败：{}", player.gameProfile.name, it.message) }
         }
@@ -107,9 +97,8 @@ class ScoreboardFeature : Feature() {
         logged.remove(player.uuid.toString())
         // 玩家已经下线，把它的 objective 从存档里摘掉
         runCatching {
-            val server = player.server
             val name = objectiveName(player)
-            server.scoreboard.getObjective(name)?.let { server.scoreboard.removeObjective(it) }
+            sidebar.getObjective(name)?.let { sidebar.removeObjective(it) }
             lastLines.remove(name)
         }
     }
@@ -118,7 +107,7 @@ class ScoreboardFeature : Feature() {
 
     private fun refresh(server: MinecraftServer) {
         if (!enabled) return
-        val scoreboard = server.scoreboard
+        val scoreboard = sidebar
         server.playerList.players.forEach { player ->
             runCatching { render(scoreboard, server, player) }
                 .onFailure { VoidkitCore.LOG.warn("渲染 {} 的记分牌失败：{}", player.gameProfile.name, it.message) }
@@ -137,8 +126,8 @@ class ScoreboardFeature : Feature() {
         }
 
         val name = objectiveName(player)
-        val title = Text.legacy(board.title)
         val ctx = PlaceholderRegistry.Context(server, player)
+        val title = Text.legacy(PlaceholderRegistry.resolve(board.title, ctx))
 
         // 行是纯字符串 —— 必须显式转成 § 格式码，否则客户端会把 "&a" 原样显示出来。
         // 顺带把 [文字](动作) 的动作剥掉：记分牌不支持点击事件。
@@ -148,51 +137,24 @@ class ScoreboardFeature : Feature() {
             .map { if (it.isBlank()) " " else it }
         val holders = rendered.mapIndexed { index, line -> line + INVISIBLE.repeat(index) }
 
-        var objective: Objective? = scoreboard.getObjective(name)
-        val existing = objective
-        if (existing == null || existing.displayName != title) {
-            existing?.let { scoreboard.removeObjective(it) }
-            objective = scoreboard.addObjective(
-                name,
-                ObjectiveCriteria.DUMMY,
-                title,
-                ObjectiveCriteria.RenderType.INTEGER,
-                false,
-                null
-            )
-            // 🚨 关键：NeoForge 1.21.1 的 ServerScoreboard 只有「被 track 的 objective」的
-            // 分数变化才会广播给玩家（onScoreChanged 里 Set.contains(trackedObjectives) 才广播）。
-            // 原版只在 setDisplayObjective 时自动 track —— 但我们用「直接发显示包」实现
-            // 「每人独立记分牌」（绕过了 setDisplayObjective），所以必须手动 startTracking，
-            // 否则分数压根不发给客户端，客户端侧边栏是空的（只有标题都看不到）。
-            (scoreboard as? net.minecraft.server.ServerScoreboard)?.startTrackingObjective(objective!!)
-            lastLines.remove(name)
+        val existing = scoreboard.getObjective(name)
+        val changed = existing == null || existing.displayName != title || lastLines[name] != holders
+        if (!changed) return
+        if (existing != null) {
+            player.connection.send(ClientboundSetObjectivePacket(existing, 1))
+            scoreboard.removeObjective(existing)
         }
-        val target = objective ?: return
-
-        val sb = scoreboard as? net.minecraft.server.ServerScoreboard
-
-        // 清掉上一轮的全部行。刻意**不用「差集」**——差集依赖轮间逐字比较，像 %tps% 这种
-        // 每轮都变的行容易漏删；漏删的行会残留在客户端，表现为「TPS 行无限繁殖、记分牌越长越大」。
-        // 全删全设最稳（最多 15 行，开销可忽略）。
-        lastLines[name]?.forEach { old ->
-            val h = ScoreHolder.forNameOnly(old)
-            runCatching {
-                scoreboard.getOrCreatePlayerScore(h, target).reset()
-                // 🚨 reset 只改服务端状态，**不会广播「删除分数」给客户端** —— 必须显式调
-                // onPlayerScoreRemoved，否则客户端那一行永远留在侧边栏上。
-                sb?.onPlayerScoreRemoved(h, target)
-            }
+        val target = scoreboard.addObjective(
+            name, ObjectiveCriteria.DUMMY, title, ObjectiveCriteria.RenderType.INTEGER, false, null
+        )
+        player.connection.send(ClientboundSetObjectivePacket(target, 0))
+        holders.forEachIndexed { index, holder ->
+            player.connection.send(ClientboundSetScorePacket(
+                holder, name, holders.size - index, Optional.empty(), Optional.empty()
+            ))
         }
-
-        // 分数从下往上递减，保证显示顺序与配置一致
-        var score = holders.size
-        holders.forEach { holder ->
-            scoreboard.getOrCreatePlayerScore(ScoreHolder.forNameOnly(holder), target).set(score--)
-        }
-        lastLines[name] = holders
-
         player.connection.send(ClientboundSetDisplayObjectivePacket(DisplaySlot.SIDEBAR, target))
+        lastLines[name] = holders
 
         // 每个玩家每次上线只打一次。进服后看不到记分牌时，靠这行区分
         // 「是我们压根没推」还是「推了但客户端没显示」。
@@ -209,15 +171,17 @@ class ScoreboardFeature : Feature() {
 
     private fun clearFor(scoreboard: Scoreboard, player: ServerPlayer) {
         val name = objectiveName(player)
-        scoreboard.getObjective(name)?.let { scoreboard.removeObjective(it) }
+        val existing = scoreboard.getObjective(name) ?: return
+        scoreboard.removeObjective(existing)
         lastLines.remove(name)
-        runCatching {
-            player.connection.send(ClientboundSetDisplayObjectivePacket(DisplaySlot.SIDEBAR, null))
-        }
+        runCatching { player.connection.send(ClientboundSetObjectivePacket(existing, 1)) }
     }
 
     private fun clearAll(server: MinecraftServer) {
-        val scoreboard = server.scoreboard
+        lastLines.clear()
+        logged.clear()
+        pending.clear()
+        val scoreboard = sidebar
         // 先按在线玩家清，再兜底扫一遍自己的 objective（覆盖异常退出的残留）
         server.playerList.players.forEach { clearFor(scoreboard, it) }
         scoreboard.objectiveNames
@@ -226,7 +190,7 @@ class ScoreboardFeature : Feature() {
     }
 
     private fun objectiveName(player: ServerPlayer): String =
-        OBJECTIVE_PREFIX + player.uuid.toString().substring(0, 8)
+        OBJECTIVE_PREFIX + player.uuid.toString().replace("-", "")
 
     // ---------- 面板写回 ----------
 
@@ -234,7 +198,11 @@ class ScoreboardFeature : Feature() {
         val cfg = DisplayStore.scoreboard
         var changed = false
 
-        json.get("enabled")?.takeIf { it.isJsonPrimitive }?.asBoolean?.let { cfg.enabled = it; changed = true }
+        json.get("enabled")?.let {
+            require(it.isJsonPrimitive && it.asJsonPrimitive.isBoolean) { "enabled 必须是布尔值" }
+            cfg.enabled = it.asBoolean
+            changed = true
+        }
         json.get("updateSeconds")?.takeIf { it.isJsonPrimitive }?.asInt?.let {
             cfg.updateSeconds = it.coerceIn(1, 3600); changed = true
         }
@@ -262,6 +230,13 @@ class ScoreboardFeature : Feature() {
         if (changed) {
             cfg.normalize()
             DisplayStore.saveScoreboard()
+            if (json.has("enabled")) {
+                // 与核心开关保持一致，停用时立即清理已推送的内容。
+                val core = org.voidkit.core.VoidkitCore
+                if (core.config.features.remove(id) != null) core.saveConfig()
+                org.voidkit.core.core.PluginRegistry.reload(org.voidkit.core.api.VoidkitServer.require())
+                return true
+            }
             onReload(org.voidkit.core.api.VoidkitServer.require())
         }
         return changed
@@ -274,7 +249,7 @@ class ScoreboardFeature : Feature() {
         //「objective 建了没 / 挂上侧边栏没 / 推了几行 / 选的是哪套看板」
         router.get("/api/scoreboard/debug") { _ ->
             val server = org.voidkit.core.api.VoidkitServer.require()
-            val scoreboard = server.scoreboard
+            val scoreboard = sidebar
             ApiJson.obj(
                 "ok", true,
                 "featureEnabled", enabled,

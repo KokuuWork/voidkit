@@ -258,10 +258,11 @@ func (s *Store) Upsert(in *Server) (*Server, error) {
 			Token:   strings.TrimSpace(in.Token),
 			Tags:    cleanTags(in.Tags),
 			Note:    strings.TrimSpace(in.Note),
-			Enabled: true,
+			Enabled: in.Enabled,
 		}
 		s.cfg.Servers = append(s.cfg.Servers, srv)
-		return srv, s.saveLocked()
+		cp := *srv
+		return &cp, s.saveLocked()
 	}
 
 	for _, srv := range s.cfg.Servers {
@@ -277,7 +278,8 @@ func (s *Store) Upsert(in *Server) (*Server, error) {
 		if t := strings.TrimSpace(in.Token); t != "" {
 			srv.Token = t
 		}
-		return srv, s.saveLocked()
+		cp := *srv
+		return &cp, s.saveLocked()
 	}
 	return nil, errors.New("找不到该服务器")
 }
@@ -356,7 +358,7 @@ func writeJSONAtomic(path string, value any) error {
 	data = append(data, '\n')
 
 	tmp := path + ".tmp"
-	if err := os.WriteFile(tmp, data, 0o644); err != nil {
+	if err := os.WriteFile(tmp, data, 0o600); err != nil {
 		return err
 	}
 	return os.Rename(tmp, path)

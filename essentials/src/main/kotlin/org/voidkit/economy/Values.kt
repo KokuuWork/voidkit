@@ -33,7 +33,7 @@ class ValueFile {
         val src = values
         values = linkedMapOf()
         src?.forEach { (k, v) ->
-            if (k != null && v != null && v >= 0) values[k] = v
+            if (k != null && v != null && v.isFinite() && v >= 0) values[k] = Money.round(v)
         }
         if (fallback == null || fallback !in setOf("none", "rarity")) fallback = "none"
     }

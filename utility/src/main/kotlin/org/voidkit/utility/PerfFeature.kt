@@ -143,7 +143,7 @@ class PerfFeature : Feature() {
         PerfStore.load()
         seconds = 0
         interveneCooldown.clear()
-        sample(server)
+        if (PerfStore.config.enabled) sample(server, scheduled = true)
     }
 
     override fun onReload(server: MinecraftServer) {
@@ -152,18 +152,18 @@ class PerfFeature : Feature() {
     }
 
     override fun onSecond(server: MinecraftServer) {
-        if (!enabled) return
+        if (!enabled || !PerfStore.config.enabled) return
         val cfg = PerfStore.config
         seconds++
         if (seconds < cfg.sampleSeconds.coerceAtLeast(5)) return
         seconds = 0
-        sample(server)
+        sample(server, scheduled = true)
     }
 
     // ---------- 采样 ----------
 
     /** 采一次样：更新指标、算热点、必要时提醒与干预。 */
-    fun sample(server: MinecraftServer) {
+    fun sample(server: MinecraftServer, scheduled: Boolean = false) {
         val cfg = PerfStore.config
 
         // ---- 时间指标 ----
@@ -189,7 +189,7 @@ class PerfFeature : Feature() {
                     entity is Projectile -> projectiles++
                     entity is Mob -> mobs++
                 }
-                if (cfg.chunkTopEnabled) {
+                if (cfg.chunkTopEnabled || (scheduled && cfg.interveneEnabled)) {
                     val pos = entity.chunkPosition()
                     val key = "$dim:${pos.x}:${pos.z}"
                     val stat = stats.getOrPut(key) { ChunkStat(dim, pos.x, pos.z, 0, 0) }
@@ -213,6 +213,7 @@ class PerfFeature : Feature() {
             emptyList()
         }
 
+        if (!scheduled || !cfg.enabled) return
         checkWarn(server, cfg)
         if (cfg.interveneEnabled) intervene(server, stats.values, cfg)
     }
@@ -332,12 +333,15 @@ class PerfFeature : Feature() {
     // ---------- 命令 ----------
 
     override fun registerCommands(dispatcher: CommandDispatcher<CommandSourceStack>) {
-        dispatcher.register(
-            Commands.literal("perf")
+        val node = dispatcher.register(
+            Commands.literal("vperf")
                 .requires { VoidkitServices.permission().has(it, "voidkit.perf") }
                 .executes { report(it.source, false) }
                 .then(Commands.literal("chunks").executes { report(it.source, true) })
         )
+        if (dispatcher.root.getChild("perf") == null) {
+            dispatcher.register(Commands.literal("perf").requires(node.requirement).executes(node.command).redirect(node))
+        }
     }
 
     private fun report(source: CommandSourceStack, chunks: Boolean): Int {

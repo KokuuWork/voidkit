@@ -148,12 +148,13 @@ async function hub(path, options) {
   } catch (e) {
     throw new Error('无法连接 Hub，请确认 Hub 已启动且地址正确');
   }
+  if (res.status === 401 && path.startsWith('/hub/proxy/') && res.headers.get('X-Voidkit-Upstream') === '1') throw new Error('游戏服拒绝访问，请检查这台服的令牌');
   if (res.status === 401) { logout(); throw new Error('用户名或密码不正确'); }
 
   const text = await res.text();
   let data = null;
   if (text) { try { data = JSON.parse(text); } catch (e) { data = null; } }
-  if (!res.ok) throw new Error((data && (data.message || data.error)) || `请求失败（HTTP ${res.status}）`);
+  if (!res.ok || (data && data.ok === false)) throw new Error((data && (data.message || data.error)) || `请求失败（HTTP ${res.status}）`);
   return data || {};
 }
 
@@ -260,7 +261,7 @@ function updateFooter() {
 /** 顶部服务器选择器：只在「对单台服务器操作」的页面出现；单服时自动隐藏。 */
 function renderSelector() {
   const wrap = $('selector-wrap');
-  const singleServerViews = ['logs', 'modules', 'inspect', 'guard-bans', 'guard-report'];
+  const singleServerViews = ['players', 'logs', 'modules', 'inspect', 'guard-bans', 'guard-report'];
   const needSelect = singleServerViews.includes(state.view);
   // 单服（≤1 台）时无需选择器 —— 逻辑直接落在唯一那台上
   wrap.classList.toggle('hidden', !needSelect || state.servers.length <= 1);
@@ -653,7 +654,12 @@ async function openPlayer(key) {
   try {
     d = (await proxy('/api/players/' + encodeURIComponent(key), { server })).player;
     ips = (await proxy('/api/players/' + encodeURIComponent(key) + '/ips', { server })).ips || [];
-    groups = ((await proxy('/api/groups', { server })).groups || []).map((g) => g.name);
+    try {
+      groups = ((await proxy('/api/permissions/groups', { server })).groups || []).map((g) => g.name);
+    } catch (e) {
+      // 未安装权限模块时，玩家详情和其它操作仍可用。
+      console.warn('权限组不可用', e.message);
+    }
     homes = d.homes || [];
   } catch (e) {
     panel.innerHTML = `<div class="dhead"><h3>加载失败</h3><button class="btn sm" id="d-close">关闭</button></div>
@@ -701,10 +707,10 @@ async function openPlayer(key) {
     <div class="dsec">
       <h4>权限组</h4>
       <div class="row">
-        <select id="a-group" style="width:auto;flex:1">
+        <select id="a-group" ${groups.length ? '' : 'disabled'} style="width:auto;flex:1">
           ${groups.map((g) => `<option ${g === d.group ? 'selected' : ''}>${esc(g)}</option>`).join('')}
         </select>
-        <button class="btn sm" id="a-group-set">应用</button>
+        <button class="btn sm" id="a-group-set" ${groups.length ? '' : 'disabled'}>应用</button>
       </div>
     </div>
 
@@ -851,7 +857,7 @@ async function viewModules() {
         <div class="tw"><table>
           <thead><tr><th style="width:56px">开关</th><th>模块</th><th>id</th><th>说明</th></tr></thead><tbody>
           ${state.modules.map((f) => `<tr>
-            <td><label class="check"><input type="checkbox" data-f="${esc(f.id)}" ${f.enabled ? 'checked' : ''}></label></td>
+            <td><label class="check"><input type="checkbox" data-f="${esc(f.id)}" ${f.id === 'core' ? 'disabled' : ''} ${f.enabled ? 'checked' : ''}></label></td>
             <td>${esc(f.name)}</td>
             <td class="mono tiny">${esc(f.id)}</td>
             <td class="tiny wrap">${esc(f.description || '—')}</td></tr>`).join('')}
@@ -865,7 +871,7 @@ async function viewModules() {
 
   $('save-modules').onclick = async () => {
     const features = {};
-    el().querySelectorAll('[data-f]').forEach((c) => { features[c.dataset.f] = c.checked; });
+    el().querySelectorAll('[data-f]').forEach((c) => { if (!c.disabled && c.checked !== c.defaultChecked) features[c.dataset.f] = c.checked; });
     try {
       const r = await proxy('/api/config', { method: 'POST', body: { features } });
       toast(`已应用 ${(r.changed || []).length} 个模块开关`);
@@ -1237,7 +1243,7 @@ async function viewGuardConsole() {
 
 /** 请求截屏（静默），随后轮询截屏记录，回传后直接在抽屉里打开看图。 */
 async function requestScreenshot(serverId, name) {
-  if (!await confirmBox('请求截屏', `对 ${name} 发起截屏？截屏在客户端无提示完成，完成后自动在面板中打开。`, '请求截屏')) return;
+  if (!await confirmBox('请求截屏', `对 ${name} 发起截屏？新版客户端仅截取游戏画面，旧客户端可能包含遮挡游戏的其他窗口。请先确认已获得授权。`, '请求截屏')) return;
   const since = Date.now();
   try {
     await proxy('/api/guard/screenshots', { server: serverId, method: 'POST', body: { player: name, reason: '面板截屏' } });
@@ -1330,7 +1336,7 @@ function showImageModal(src, title) {
 
 /** 下发深度扫描。 */
 async function requestDeepScan(serverId, name) {
-  if (!await confirmBox('深度扫描', `对 ${name} 下发深度扫描？客户端将回传本机 IP、文件夹清单与心跳 RTT。`, '下发扫描')) return;
+  if (!await confirmBox('深度扫描', `对 ${name} 下发深度扫描？新版服务端默认只请求游戏目录清单和耗时。旧版或其他配置可能包含网络和进程信息，请确认已告知玩家。`, '下发扫描')) return;
   try {
     await proxy('/api/guard/scan', { server: serverId, method: 'POST', body: { player: name, reason: '面板扫描' } });
     toast('已下发深度扫描，结果稍后见「玩家报告」');
@@ -1438,7 +1444,7 @@ async function viewGuardBans() {
   $('g-bq').onkeydown = (e) => { if (e.key === 'Enter') search(); };
   $('g-btype').onchange = search;
   $('g-add-ban').onclick = async () => {
-    const v = await formModal('手动封禁', 'target 支持玩家名 / UUID / IP / 机器码 / MAC / QQ，guard 自动识别。', [
+    const v = await formModal('手动封禁', '输入有记录的玩家名，或以 name、uuid、ip、machine 加英文冒号指定单条身份。', [
       { name: 'target', label: '封禁目标', placeholder: '玩家名、UUID、1.2.3.4 …' },
       { name: 'reason', label: '原因', value: '面板封禁' },
       { name: 'days', label: '时长（天，0 = 永久）', type: 'number', value: '0' },
@@ -1817,7 +1823,7 @@ async function viewServers() {
     <div class="hint-card">
       <strong>每台游戏服要做的准备</strong><br>
       1. 装好 <code>voidkit</code> 模组，并确保 <code>remote-api</code> 模块是<b>开启</b>的<br>
-      2. 在 <code>voidkit/web/config.json</code> 里把 <code>bind</code> 改成 <code>0.0.0.0</code>（默认只监听 127.0.0.1，Hub 连不上）<br>
+      2. 在 <code>voidkit/web/config.json</code> 里确认 <code>bind</code> 地址（同机保留 127.0.0.1，跨机使用内网地址并限制来源）<br>
       3. 在游戏里执行 <code>/vk token</code> 拿到令牌，填到上面<br>
       4. 放行对应端口；跨公网建议用 HTTPS 反代 —— 令牌是明文传输的
     </div>`;
@@ -1923,6 +1929,7 @@ const VIEWS = {
 };
 
 async function draw() {
+  renderSelector();
   markNav();
   try {
     await VIEWS[state.view]();
@@ -1950,7 +1957,8 @@ function showLogin(message) {
 
 function logout() {
   state.pass = '';
-  localStorage.removeItem(LS_KEY);
+  try { localStorage.removeItem(LS_KEY); } catch (_) {}
+  $('login-pass').value = '';
   closeDrawer();
   showLogin('已退出');
 }
@@ -1960,13 +1968,13 @@ async function connect(base, user, pass) {
   state.user = user;
   state.pass = pass;
 
-  const health = await hub('/hub/api/health');
-  localStorage.setItem(LS_KEY, JSON.stringify({ base: state.base, user, pass }));
-
+  // 健康检查对外开放，只有受保护的服务器列表可以验证登录。
+  try { await refreshServers(); }
+  catch (err) { state.pass = ''; throw err; }
+  try { localStorage.setItem(LS_KEY, JSON.stringify({ base: state.base, user })); } catch (_) {}
+  $('login-pass').value = '';
   $('login').classList.add('hidden');
   $('app').classList.remove('hidden');
-
-  await refreshServers();
   state.view = 'fleet';
   await draw();
 
@@ -1977,7 +1985,7 @@ async function connect(base, user, pass) {
     if (state.view === 'fleet' || state.view === 'guard-console') draw();
   }, 15000);
 
-  if (health.servers === 0) toast('还没有受管服务器，去「服务器」页添加第一台', 'warn');
+  if (state.servers.length === 0) toast('还没有受管服务器，去「服务器」页添加第一台', 'warn');
 }
 
 /* ------------------------------------------------------------------ 启动 */
@@ -2010,9 +2018,9 @@ function boot() {
 
   $('login-base').value = (saved && saved.base) || guess;
   $('login-user').value = (saved && saved.user) || 'admin';
-  $('login-pass').value = (saved && saved.pass) || '';
-  if (saved && saved.pass) {
-    connect(saved.base || guess, saved.user || 'admin', saved.pass).catch(() => showLogin('保存的登录已失效，请重新登录'));
+  // 清除旧版面板保存的明文密码，重新打开页面时由用户登录。
+  if (saved && 'pass' in Object(saved)) {
+    try { localStorage.removeItem(LS_KEY); } catch (_) {}
   }
 }
 

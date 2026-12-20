@@ -15,7 +15,6 @@ import org.voidkit.core.data.DataStore
 import org.voidkit.core.data.StoredLocation
 import org.voidkit.core.api.PublicNodes
 import org.voidkit.core.api.VoidkitServices
-import org.voidkit.core.teleport.Teleports
 import org.voidkit.core.util.Msg
 import java.util.Locale
 
@@ -109,8 +108,9 @@ class HomeFeature : Feature() {
             Msg.err(player, "没有名为 $name 的家，用 /sethome $name 先设置一个")
             return 0
         }
-        if (!Teleports.to(player, target)) {
-            Msg.err(player, "传送失败：目标维度 ${target.dim} 不存在")
+        val result = EssentialsTeleport.to(player, target)
+        if (!result.success) {
+            Msg.err(player, if (result.failure == TeleportFailure.COOLDOWN) "传送冷却中，还需 ${result.remainingSeconds} 秒" else "传送失败，目标位置不可用")
             return 0
         }
         Msg.ok(player, "已回到 $name")

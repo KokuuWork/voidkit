@@ -120,6 +120,7 @@ class CoreFeature : Feature() {
                 dispatcher.register(
                     Commands.literal("voidkit")
                         .requires { VoidkitServices.permission().has(it, ADMIN_NODE) }
+                        .executes { help(it.source) }
                         .redirect(node)
                 )
             }
@@ -256,7 +257,8 @@ class CoreFeature : Feature() {
     private fun features(source: CommandSourceStack): Int {
         Msg.info(source, "===== 功能模块（${PluginRegistry.active().size}/${PluginRegistry.all().size}） =====")
         PluginRegistry.all().forEach { feature ->
-            val mark = if (feature.enabled) "&a[开]" else "&7[关]"
+            val mark = PluginRegistry.failure(feature.id)?.let { "&c[$it]" }
+                ?: if (feature.enabled) "&a[开]" else "&7[关]"
             val line = "$mark &f${feature.id} &7- ${feature.displayName}"
             Msg.text(source, line)
         }

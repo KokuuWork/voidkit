@@ -166,7 +166,11 @@ class ChatFormatFeature : Feature() {
         val cfg = DisplayStore.chat
         var changed = false
 
-        json.get("enabled")?.takeIf { it.isJsonPrimitive }?.asBoolean?.let { cfg.enabled = it; changed = true }
+        json.get("enabled")?.let {
+            require(it.isJsonPrimitive && it.asJsonPrimitive.isBoolean) { "enabled 必须是布尔值" }
+            cfg.enabled = it.asBoolean
+            changed = true
+        }
         json.get("format")?.takeIf { it.isJsonPrimitive }?.asString?.takeIf { it.isNotBlank() }?.let {
             cfg.format = it.take(512); changed = true
         }
@@ -176,6 +180,13 @@ class ChatFormatFeature : Feature() {
         if (changed) {
             cfg.normalize()
             DisplayStore.saveChat()
+            if (json.has("enabled")) {
+                // 与核心开关保持一致，停用时立即清理已推送的内容。
+                val core = org.voidkit.core.VoidkitCore
+                if (core.config.features.remove(id) != null) core.saveConfig()
+                org.voidkit.core.core.PluginRegistry.reload(org.voidkit.core.api.VoidkitServer.require())
+                return true
+            }
         }
         return changed
     }

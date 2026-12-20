@@ -100,9 +100,19 @@ class ClearLagFeature : Feature() {
         seconds = 0
     }
 
+    override fun onServerStop(server: MinecraftServer) {
+        bin.clear()
+        seconds = 0
+        lastRemoved = 0
+        lastDropped = 0
+        lastRunAt = 0
+        totalRemoved = 0
+    }
+
     override fun onSecond(server: MinecraftServer) {
         if (!enabled) return
         val cfg = ClearLagStore.config
+        if (!cfg.enabled) return
         val interval = cfg.intervalSeconds.coerceAtLeast(30)
         seconds++
 
@@ -127,7 +137,7 @@ class ClearLagFeature : Feature() {
         }
 
         // 逐秒倒数：默认关闭，开了才喊
-        if (cfg.countdownSeconds > 0 && until in 1..cfg.countdownSeconds) {
+        if (until != cfg.warnSeconds && cfg.countdownSeconds > 0 && until in 1..cfg.countdownSeconds) {
             Broadcast.send(
                 server,
                 Msg.prefix().append(Text.legacy("&c$until")),
@@ -144,19 +154,19 @@ class ClearLagFeature : Feature() {
         val cfg = ClearLagStore.config
 
         // 上一轮的作废 —— 垃圾桶的语义就是”保留到下一次清扫前"
-        if (cfg.trashEnabled && !bin.isEmpty()) bin.clear()
+        if (!bin.isEmpty()) bin.clear()
 
         var removed = 0
-        var binned = 0L
+
         var dropped = 0L
         var budget = cfg.maxPerSweep
 
         server.allLevels.forEach { level ->
             if (budget <= 0) return@forEach
-            val targets = EntityTools.allEntities(level).filter { entity ->
-                // 预算扣减放在判定里，避免先把整张实体表过一遍（那本身就要遍历一次）
-                budget-- > 0 && shouldRemove(entity, cfg) && !keepProtected(entity)
-            }
+            val targets = level.allEntities.asSequence()
+                .filter { !it.isRemoved && shouldRemove(it, cfg) && !keepProtected(it) }
+                .take(budget).toList()
+            budget -= targets.size
             if (targets.isEmpty()) return@forEach
 
             if (!cfg.trashEnabled) {
@@ -171,7 +181,6 @@ class ClearLagFeature : Feature() {
                     val stack = entity.item
                     val accepted = bin.add(stack, stack.count.toLong(), cfg)
                     dropped += stack.count - accepted
-                    binned += accepted
                 }
                 // 不管收没收下，实体本身都要消失，否则会一直躺在地上被下一轮重复处理
                 toDiscard += entity
@@ -180,6 +189,7 @@ class ClearLagFeature : Feature() {
         }
 
         val trimmed = if (cfg.trashEnabled) bin.trim(cfg.maxTypes) else TrimResult(0, 0)
+        val binned = bin.totalItems()
         lastRemoved = removed
         lastDropped = dropped + trimmed.droppedItems
         lastRunAt = System.currentTimeMillis()
@@ -229,7 +239,8 @@ class ClearLagFeature : Feature() {
         is ItemEntity -> cfg.removeItems
         is ExperienceOrb -> cfg.removeXpOrbs
         // 箭矢先判：AbstractArrow 本身也是 Projectile，顺序不能反
-        is AbstractArrow -> cfg.removeArrows
+        is net.minecraft.world.entity.projectile.ThrownTrident -> false
+        is AbstractArrow -> cfg.removeArrows && entity.isNoPhysics.not() && entity.deltaMovement.lengthSqr() < 1e-8
         is Projectile -> cfg.removeProjectiles
         else -> false
     }
@@ -237,11 +248,14 @@ class ClearLagFeature : Feature() {
     /** 受保护的物品：完全不动。 */
     private fun keepProtected(entity: Entity): Boolean {
         if (entity !is ItemEntity) return false
+        // /give 发给玩家后生成的显示实体不可拾取，不能再发给第二个人。
+        if (entity.hasPickUpDelay() && entity.age >= 6000 - 1) return true
         if (TrashValue.idOf(entity.item) in ClearLagStore.protectedSet) return true
         return ClearLagStore.config.keepNamedItems && VItems.hasCustomName(entity.item)
     }
 
     private fun nextInSeconds(): Int {
+        if (!ClearLagStore.config.enabled) return -1
         val interval = ClearLagStore.config.intervalSeconds.coerceAtLeast(30)
         return (interval - seconds).coerceAtLeast(0)
     }
@@ -312,7 +326,8 @@ class ClearLagFeature : Feature() {
             EntityTools.countByCategory(level).forEach { (category, value) -> counts.merge(category, value, Int::plus) }
         }
         Msg.info(source, "===== 清扫状态 =====")
-        Msg.info(source, "间隔 ${cfg.intervalSeconds}s | 下次在 ${Msg.duration(nextInSeconds().toLong())}后")
+        if (!cfg.enabled) Msg.info(source, "定时清扫已关闭")
+        else Msg.info(source, "间隔 ${cfg.intervalSeconds}s | 下次在 ${Msg.duration(nextInSeconds().toLong())}后")
         Msg.info(source, "播报通道：${cfg.announceChannel} | 提前提醒 ${cfg.warnSeconds}s | 倒数 ${cfg.countdownSeconds}s")
         Msg.info(
             source,
@@ -343,7 +358,7 @@ class ClearLagFeature : Feature() {
             val cfg = ClearLagStore.config
             ApiJson.obj(
                 "ok", true,
-                "enabled", enabled,
+                "enabled", cfg.enabled,
                 "intervalSeconds", cfg.intervalSeconds,
                 "warnSeconds", cfg.warnSeconds,
                 "countdownSeconds", cfg.countdownSeconds,

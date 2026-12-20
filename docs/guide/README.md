@@ -1,46 +1,34 @@
 # 快速开始
 
-Voidkit（**无界套件**）是一套**支持 NeoForge / Forge / Fabric 的高版本服务器模组套件**
-（Minecraft **1.20.x – 1.21.x**；一个仓库、按版本线分支维护）。
-玩家用原版客户端即可进服，所有功能都在服务端完成。
-
-一句话概括产品取向：**装上就能用、用着舒服、不会因为几百个 mod 的环境而出问题。**
+Voidkit 为 Forge 与 NeoForge 模组服提供游戏内管理。主套件部署在服务端。整合包的客户端模组与可选 Guard 仍需按要求安装。
 
 ## 三步跑起来
 
 ### 1. 构建（或下载 Release）
 
-源码构建需要 **JDK 21**（Minecraft 1.21.1 的硬性要求）：
+1.20.1 使用 Java 17，1.21.1 使用 Java 21。请按[版本与加载器](./versions.md)选择对应源码分支，或从 [GitHub Releases](https://github.com/KokuuWork/voidkit/releases) 下载预发布版。
 
-```bash
-git clone https://github.com/KokuuWork/voidkit.git
-cd voidkit
-./build.sh build --continue
-```
-
-产物在各模块的 `build/libs/` 下。
-
-不想自己构建？[Releases](https://github.com/KokuuWork/voidkit/releases) 里按需取：
-
-| 取什么 | 资产 |
+| 服务端 | 发布附件 |
 |---|---|
-| 1.21.1 · NeoForge | `voidkit-0.1.0-beta.4+mc1.21.1-neoforge.zip` |
-| 1.20.1 · Forge / NeoForge | `voidkit-0.1.0-beta.4+mc1.20.1-forge.zip` |
-| 管理平台 VoidkitHub | `voidkithub-<平台>-<架构>`（6 平台，见[管理平台](../panel/README.md)） |
+| Forge 1.20.1 | `voidkit-0.1.0-beta.5+mc1.20.1-forge.zip` |
+| NeoForge 1.21.1 | `voidkit-0.1.0-beta.5+mc1.21.1-neoforge.zip` |
+| Forge 1.21.1 | `voidkit-0.1.0-beta.5+mc1.21.1-forge.zip` |
+| NeoForge 1.20.1 | `voidkit-0.1.0-beta.5+mc1.20.1-neoforge.zip` |
+| Fabric 1.21.1 | `voidkit-0.1.0-beta.5+mc1.21.1-fabric.zip` |
 
-每个 zip 内含该版本线的全部 5 个 jar；也可以单独下载某个模块的 jar。
+Fabric 1.21.1 已完成最后维护并随 beta5 发布。Hub 已完成最后一次接口与前端收尾，随后暂停开发。
 
 ### 发布包命名规格
 
 每个版本线（MC 版本 × 加载器）打一个 zip，里面是这一版全部 jar：
 
 ```
-voidkit-0.1.0-beta.4+mc1.21.1-neoforge.zip
-├── voidkit_core-0.1.0-beta.4+mc1.21.1-neoforge.jar          ← 内核（必需）
-├── voidkit_essentials-0.1.0-beta.4+mc1.21.1-neoforge.jar    ← 基础指令，含权限 + 经济
-├── voidkit_display-0.1.0-beta.4+mc1.21.1-neoforge.jar       ← 展示层，含称号
-├── voidkit_utility-0.1.0-beta.4+mc1.21.1-neoforge.jar
-└── voidkit_web-0.1.0-beta.4+mc1.21.1-neoforge.jar
+voidkit-0.1.0-beta.5+mc1.21.1-neoforge.zip
+├── voidkit_core-0.1.0-beta.5+mc1.21.1-neoforge.jar          ← 内核（必需）
+├── voidkit_essentials-0.1.0-beta.5+mc1.21.1-neoforge.jar    ← 基础指令，含权限 + 经济
+├── voidkit_display-0.1.0-beta.5+mc1.21.1-neoforge.jar       ← 展示层，含称号
+├── voidkit_utility-0.1.0-beta.5+mc1.21.1-neoforge.jar
+└── voidkit_web-0.1.0-beta.5+mc1.21.1-neoforge.jar
 ```
 
 > 共 **5 个 jar**。原来 8 个 jar 已在 2026-10-13 做「一 jar 一 modId」的真源码合并：
@@ -58,7 +46,7 @@ voidkit-0.1.0-beta.4+mc1.21.1-neoforge.zip
 构建发布包：
 
 ```bash
-./build.sh bundleZip -PmcVersion=1.21.1   # → build/dist/voidkit-0.1.0-beta.4+mc1.21.1-neoforge.zip
+./build.sh bundleZip -PmcVersion=1.21.1   # → build/dist/voidkit-0.1.0-beta.5+mc1.21.1-neoforge.zip
 ./build.sh bundleZip -PmcVersion=1.20.1   # → 同时产出 +mc1.20.1-forge.zip 与 +mc1.20.1-neoforge.zip（内容相同）
 ```
 
@@ -70,9 +58,9 @@ voidkit-0.1.0-beta.4+mc1.21.1-neoforge.zip
 
 ```
 mods/
-├── voidkit_core-0.1.0-beta.4+mc1.21.1-neoforge.jar        ← 必需
-├── voidkit_essentials-0.1.0-beta.4+mc1.21.1-neoforge.jar  ← 家 / 传送 / 管理工具
-└── voidkit_display-0.1.0-beta.4+mc1.21.1-neoforge.jar     ← MOTD / TAB / 记分牌 / 聊天栏
+├── voidkit_core-0.1.0-beta.5+mc1.21.1-neoforge.jar        ← 必需
+├── voidkit_essentials-0.1.0-beta.5+mc1.21.1-neoforge.jar  ← 家 / 传送 / 管理工具
+└── voidkit_display-0.1.0-beta.5+mc1.21.1-neoforge.jar     ← MOTD / TAB / 记分牌 / 聊天栏
 ```
 
 > 只有 `voidkit_core` 打包了 Kotlin 运行时，其余插件共享它，插件本体都只有几十 KB。

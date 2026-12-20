@@ -15,7 +15,6 @@ import org.voidkit.core.data.StoredLocation
 import org.voidkit.core.data.WarpPoint
 import org.voidkit.core.api.PublicNodes
 import org.voidkit.core.api.VoidkitServices
-import org.voidkit.core.teleport.Teleports
 import org.voidkit.core.util.Msg
 import java.util.Locale
 
@@ -90,7 +89,8 @@ class WarpFeature : Feature() {
     private fun setWarp(source: CommandSourceStack, name: String): Int {
         val key = name.lowercase(Locale.ROOT)
         val player = source.player
-        val location = if (player != null) StoredLocation.of(player) else StoredLocation()
+        val pos = source.position
+        val location = StoredLocation.of(source.level, pos.x, pos.y, pos.z, source.rotation.y, source.rotation.x)
         val author = player?.gameProfile?.name ?: "console"
         DataStore.get()?.global?.warps?.set(key, WarpPoint(key, location, author, System.currentTimeMillis()))
         DataStore.get()?.saveGlobal()
@@ -118,8 +118,9 @@ class WarpFeature : Feature() {
             Msg.err(player, "没有名为 $name 的传送点，可用 /warps 查看全部")
             return 0
         }
-        if (!Teleports.to(player, point.location)) {
-            Msg.err(player, "传送失败：目标维度 ${point.location.dim} 不存在")
+        val result = EssentialsTeleport.to(player, point.location)
+        if (!result.success) {
+            Msg.err(player, if (result.failure == TeleportFailure.COOLDOWN) "传送冷却中，还需 ${result.remainingSeconds} 秒" else "传送失败，目标位置不可用")
             return 0
         }
         Msg.ok(player, "已传送到 ${point.name}")
@@ -172,6 +173,10 @@ class WarpFeature : Feature() {
                 if (body.has("yaw")) body.get("yaw").asFloat else 0f,
                 if (body.has("pitch")) body.get("pitch").asFloat else 0f
             )
+            require(name.matches(Regex("[a-z0-9_.+-]+"))) { "传送点名称必须可在 /warp 中输入" }
+            require(location.isValid() && location.resolve(org.voidkit.core.api.VoidkitServer.require()) != null) {
+                "目标维度不存在或坐标无效"
+            }
             DataStore.get()?.global?.warps?.set(name, WarpPoint(name, location, "panel", System.currentTimeMillis()))
             DataStore.get()?.saveGlobal()
             ApiJson.ok("已保存传送点 $name")

@@ -5,7 +5,7 @@ import org.voidkit.core.util.ConfigFiles
 
 /** `titles.json` 的顶层结构。包一层是为了有地方放注释，也省掉 Gson 泛型 Type 的麻烦。 */
 class TitleFile {
-    /** key = 称号 id，会用在 `/title set <id>` 里。 */
+    /** key = 称号 id，会用在 `/vtitle set <id>` 里。 */
     var titles: MutableMap<String, TitleDefinition> = linkedMapOf()
 
     /** 自定义称号（玩家自己写文本）的配置。 */
@@ -19,7 +19,7 @@ class TitleFile {
 }
 
 /**
- * 自定义称号配置：玩家用 `/title custom <文本>` 自己写称号时的规则。
+ * 自定义称号配置：玩家用 `/vtitle custom <文本>` 自己写称号时的规则。
  *
  * 两个防滥用点：显示宽度上限（中文 2 格 / ASCII 1 格），以及字符白名单 + 默认禁止颜色码
  * —— 不让玩家把自己刷成管理员同款颜色。

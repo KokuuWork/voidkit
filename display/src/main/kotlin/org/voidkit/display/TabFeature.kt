@@ -46,12 +46,17 @@ class TabFeature : Feature() {
     }
 
     override fun onReload(server: MinecraftServer) {
+        if (!DisplayStore.tab.useGroupPrefix) clearTeams(server)
         seconds = 0
         applyGroupPrefix(server)
         push(server)
     }
 
-    override fun onServerStop(server: MinecraftServer) = clearTeams(server)
+    override fun onServerStop(server: MinecraftServer) {
+        pending.clear()
+        clearTeams(server)
+        server.playerList.players.forEach { send(it, emptyList(), emptyList()) }
+    }
 
     override fun onSecond(server: MinecraftServer) {
         if (!enabled) return
@@ -66,7 +71,7 @@ class TabFeature : Feature() {
             return
         }
         for (player in server.playerList.players) {
-            if (!due && !pending.remove(player.uuid.toString())) continue
+            if (!pending.remove(player.uuid.toString()) && !due) continue
             // 到点刷新时顺便重设一次组前缀 —— 玩家可能刚被换组
             if (due) applyGroupPrefix(server, player)
             send(player, cfg.header, cfg.footer)
@@ -88,7 +93,6 @@ class TabFeature : Feature() {
 
     private fun push(server: MinecraftServer) {
         val cfg = DisplayStore.tab
-        if (cfg.header.isEmpty() && cfg.footer.isEmpty()) return
         server.playerList.players.forEach { send(it, cfg.header, cfg.footer) }
     }
 
@@ -115,6 +119,8 @@ class TabFeature : Feature() {
                 // 这是刻意的：display 不该知道组是怎么存的。
                 val group = VoidkitServices.permission().groupOf(player)
                 val teamName = TEAM_PREFIX + group.take(12)
+                val existing = scoreboard.getPlayersTeam(player.gameProfile.name)
+                if (existing != null && !existing.name.startsWith(TEAM_PREFIX)) return@runCatching
                 val team = scoreboard.getPlayerTeam(teamName) ?: scoreboard.addPlayerTeam(teamName)
 
                 val prefix = Text.legacy(VoidkitServices.permission().prefixOf(player))
@@ -145,7 +151,11 @@ class TabFeature : Feature() {
         val cfg = DisplayStore.tab
         var changed = false
 
-        json.get("enabled")?.takeIf { it.isJsonPrimitive }?.asBoolean?.let { cfg.enabled = it; changed = true }
+        json.get("enabled")?.let {
+            require(it.isJsonPrimitive && it.asJsonPrimitive.isBoolean) { "enabled 必须是布尔值" }
+            cfg.enabled = it.asBoolean
+            changed = true
+        }
         json.get("updateSeconds")?.takeIf { it.isJsonPrimitive }?.asInt?.let {
             cfg.updateSeconds = it.coerceIn(1, 3600); changed = true
         }
@@ -158,6 +168,13 @@ class TabFeature : Feature() {
         if (changed) {
             cfg.normalize()
             DisplayStore.saveTab()
+            if (json.has("enabled")) {
+                // 与核心开关保持一致，停用时立即清理已推送的内容。
+                val core = org.voidkit.core.VoidkitCore
+                if (core.config.features.remove(id) != null) core.saveConfig()
+                org.voidkit.core.core.PluginRegistry.reload(org.voidkit.core.api.VoidkitServer.require())
+                return true
+            }
             val server = org.voidkit.core.api.VoidkitServer.require()
             applyGroupPrefix(server)
             onReload(server)

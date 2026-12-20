@@ -32,17 +32,10 @@ class VoidkitPerm {
         PluginRegistry.register(PermissionFeature(), MODID)
 
         // 先装上实现：即使数据还没读，判断也不会 NPE（PermissionManager 内部有默认值）
-        VoidkitServices.installPermission(PermissionManager)
 
-        // 配置在服务端启动阶段读 —— 初始化期保持零 IO。
-        //
-        // ⚠️ 用内核钩子而不是加载器事件：**事件回调顺序不由我们控制**。
-        //    NeoForge 线靠 EventPriority.HIGHEST 把内核排到最前；Fabric 没有优先级，
-        //    实测插件 entrypoint 会跑在内核前面 → ConfigFiles 尚未初始化即被读，服务端崩。
-        //    [PluginRegistry.onBoot] 由内核在「配置根目录就绪、命令注册之前」按序调用。
-        PluginRegistry.onBoot(MODID) {
-            PermissionStore.load()
-        }
+        // 配置在服务端启动阶段读 —— 构造期保持零 IO。
+        // ⚠️ 用内核钩子而非加载器事件：事件回调顺序不由我们控制
+        //    （NeoForge 线靠 EventPriority 硬撑；Fabric 没有优先级）。见 [PluginRegistry.onBoot]。
     }
 
     companion object {

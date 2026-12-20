@@ -30,17 +30,19 @@ class ApiRouter {
 
         fun bodyJson(): JsonObject {
             if (body.isBlank()) return JsonObject()
-            return runCatching { JsonParser.parseString(body) }
-                .getOrNull()
-                ?.takeIf { it.isJsonObject }
-                ?.asJsonObject
-                ?: JsonObject()
+            val parsed = try {
+                JsonParser.parseString(body)
+            } catch (e: com.google.gson.JsonParseException) {
+                throw IllegalArgumentException("请求体必须是合法 JSON", e)
+            }
+            require(parsed.isJsonObject) { "请求体必须是 JSON 对象" }
+            return parsed.asJsonObject
         }
 
         fun requireField(vararg keys: String): JsonObject {
             val json = bodyJson()
             keys.forEach { key ->
-                require(json.has(key)) { "缺少字段 $key" }
+                require(json.has(key) && !json.get(key).isJsonNull) { "缺少字段 $key" }
             }
             return json
         }
@@ -68,6 +70,7 @@ class ApiRouter {
     }
 
     fun match(request: Request): Handler? {
+        request.pathParams.clear()
         val clean = request.path.removePrefix("/")
         val parts = if (clean.isEmpty()) emptyList() else clean.split("/")
         for (route in routes) {

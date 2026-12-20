@@ -15,7 +15,6 @@ import org.voidkit.core.api.Feature
 import org.voidkit.core.api.PublicNodes
 import org.voidkit.core.api.VoidkitServices
 import org.voidkit.core.data.StoredLocation
-import org.voidkit.core.teleport.Teleports
 import org.voidkit.core.util.Msg
 import org.voidkit.core.util.Text
 import java.util.UUID
@@ -111,6 +110,10 @@ class TpaFeature : Feature() {
     @Throws(CommandSyntaxException::class)
     private fun accept(source: CommandSourceStack): Int {
         val me = source.playerOrException
+        if (!EssentialsStore.config.tpaEnabled) {
+            Msg.err(me, "传送请求功能已关闭")
+            return 0
+        }
         val request = take(me.uuid)
         if (request == null) {
             Msg.err(me, "没有待处理的传送请求")
@@ -121,12 +124,28 @@ class TpaFeature : Feature() {
             Msg.err(me, "对方已离线，请求取消")
             return 0
         }
-        // here=true（/tpahere）：响应方（me）移动到发起方（from）身边
-        // here=false（/tpa）：发起方（from）移动到响应方（me）身边
-        val mover = if (request.here) me else from
-        val anchor = if (request.here) from else me
-        if (!Teleports.to(mover, StoredLocation.of(anchor))) {
-            Msg.err(me, "传送失败：目标维度不可用")
+        // here=true（/tpahere）：响应方移动到发起方身边
+        // here=false（/tpa）：发起方移动到响应方身边
+        if (!VoidkitServices.permission().has(from, NODE)) {
+            Msg.err(me, "发起者已无传送权限")
+            return 0
+        }
+        val plan = TpaPlans.afterAccept(request.from, request.to, request.here)
+        val mover = source.server.playerList.getPlayer(plan.mover)
+        val anchor = source.server.playerList.getPlayer(plan.anchor)
+        if (mover == null || anchor == null) {
+            Msg.err(me, "传送失败：参与者已离线")
+            return 0
+        }
+        val result = EssentialsTeleport.to(mover, StoredLocation.of(anchor))
+        if (!result.success) {
+            if (result.failure == TeleportFailure.COOLDOWN) {
+                pending[me.uuid] = request
+                if (mover !== me) Msg.err(me, "对方仍在冷却中，请稍后再次接受")
+                Msg.err(mover, "传送冷却中，还需 ${result.remainingSeconds} 秒")
+            } else {
+                Msg.err(me, "传送失败：目标维度不可用")
+            }
             return 0
         }
         if (request.here) {
@@ -167,12 +186,12 @@ class TpaFeature : Feature() {
 
     private fun take(target: UUID): Request? {
         val request = pending.remove(target) ?: return null
-        return if (request.expiresAt < System.currentTimeMillis()) null else request
+        return if (request.expiresAt <= System.currentTimeMillis()) null else request
     }
 
     override fun onSecond(server: MinecraftServer) {
         val now = System.currentTimeMillis()
-        val expired = pending.filterValues { it.expiresAt < now }.keys.toList()
+        val expired = pending.filterValues { it.expiresAt <= now }.keys.toList()
         expired.forEach { key ->
             val request = pending.remove(key) ?: return@forEach
             server.playerList.getPlayer(request.from)?.sendSystemMessage(
@@ -188,6 +207,10 @@ class TpaFeature : Feature() {
     override fun onPlayerQuit(e: org.voidkit.core.api.events.VPlayerQuit) {
         val uuid = e.player.uuid
         pending.entries.removeIf { it.value.from == uuid || it.value.to == uuid }
+    }
+
+    override fun onReload(server: MinecraftServer) {
+        if (!EssentialsStore.config.tpaEnabled) pending.clear()
     }
 
     override fun onServerStop(server: MinecraftServer) {

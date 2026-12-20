@@ -35,8 +35,10 @@ class FabricEventBridge {
             PluginRegistry.dispatch { it.onPlayerJoin(VPlayerJoin(handler.player)) }
         }
 
-        ServerPlayConnectionEvents.DISCONNECT.register { handler, _ ->
-            PluginRegistry.dispatch { it.onPlayerQuit(VPlayerQuit(handler.player)) }
+        ServerPlayConnectionEvents.DISCONNECT.register { handler, server ->
+            // 断开回调可能在网络线程触发。玩家档案与展示状态必须串行更新。
+            val player = handler.player
+            server.execute { PluginRegistry.dispatch { it.onPlayerQuit(VPlayerQuit(player)) } }
         }
 
         // ---- 玩家死亡 ----

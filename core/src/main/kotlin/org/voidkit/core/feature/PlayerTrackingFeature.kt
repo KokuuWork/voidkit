@@ -20,12 +20,26 @@ class PlayerTrackingFeature : Feature() {
     override val displayName = "玩家追踪"
     override val description = "记录玩家上下线、IP、累计在线时长与改名历史"
 
+    override fun onServerStart(server: net.minecraft.server.MinecraftServer) {
+        val store = DataStore.get() ?: return
+        val now = System.currentTimeMillis()
+        for (player in server.playerList.players) {
+            val profile = store.profile(player.uuid, player.gameProfile.name)
+            if (!profile.online) {
+                profile.online = true
+                profile.sessionStart = now
+                profile.lastSeen = now
+                if (profile.firstJoin == 0L) profile.firstJoin = now
+            }
+        }
+    }
+
     override fun onPlayerJoin(e: VPlayerJoin) {
         val player = e.player
         val store = DataStore.get() ?: return
         val now = System.currentTimeMillis()
         val name = player.gameProfile.name
-        val ip = player.ipAddress
+        val ip = player.ipAddress.takeIf { VoidkitCore.config.recordIps }
 
         val profile = store.profile(player.uuid, name)
         profile.online = true
@@ -52,7 +66,7 @@ class PlayerTrackingFeature : Feature() {
         profile.lastQuit = now
         profile.lastSeen = now
         settleSession(profile, now)
-        store.joinLog.append(JoinLog.Entry(now, profile.uuid, profile.lastName, profile.lastIp, "quit"))
+        store.joinLog.append(JoinLog.Entry(now, profile.uuid, profile.lastName, if (VoidkitCore.config.recordIps) profile.lastIp else "", "quit"))
         store.markDirty()
         store.save(profile)
     }

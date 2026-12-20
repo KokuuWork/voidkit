@@ -21,7 +21,7 @@ export default defineUserConfig({
   lang: 'zh-CN',
   title: 'Voidkit',
   description:
-    '支持 NeoForge / Forge / Fabric 的高版本服务器模组套件（Minecraft 1.20.x–1.21.x），面向几百个 mod 的大型科技整合包',
+    'Forge 和 NeoForge 整合包的游戏内管理、审计与反作弊工具',
 
   head: [
     // ⚠️ head 里的路径**不会**自动加 base，必须自己写全
@@ -57,7 +57,7 @@ export default defineUserConfig({
       { text: '模块', link: '/modules/' },
       { text: '反作弊', link: '/anticheat/' },
       { text: '审计', link: '/audit/' },
-      { text: '管理平台', link: '/panel/' },
+      { text: '旧版面板', link: '/panel/' },
       { text: '开发', link: '/dev/' },
     ],
 
@@ -114,7 +114,7 @@ export default defineUserConfig({
       ],
       '/panel/': [
         {
-          text: '管理平台（VoidkitHub）',
+          text: '管理平台（暂停维护）',
           children: ['/panel/README.md'],
         },
       ],

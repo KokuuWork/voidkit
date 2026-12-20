@@ -17,9 +17,8 @@ class GlobalData {
         if (warps == null) warps = linkedMapOf()
         if (whitelist == null) whitelist = mutableListOf()
         if (bans == null) bans = mutableListOf()
-        warps.values.forEach { warp ->
-            if (warp.location == null) warp.location = StoredLocation()
-        }
+        warps.entries.removeIf { (_, warp) -> warp?.location?.isValid() != true }
+        spawn = spawn?.takeIf { it.isValid() }
     }
 
     fun activeBan(uuid: String, now: Long): BanEntry? =
@@ -35,6 +34,6 @@ class GlobalData {
         var expiresAt: Long = 0L,
         var ipBan: Boolean = false
     ) {
-        fun expired(now: Long): Boolean = expiresAt in 1 until now
+        fun expired(now: Long): Boolean = expiresAt in 1..now
     }
 }
