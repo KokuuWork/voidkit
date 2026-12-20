@@ -18,7 +18,7 @@ footer: MIT Licensed · 文档站由 VuePress 构建并部署于 GitHub Pages
 <div class="vk-intro">
   <strong>优先维护 Forge 1.20.1 与 NeoForge 1.21.1。</strong> 在游戏内管理权限、传送、经济与物品，按需安装操作审计与反作弊。
   <div class="sub">0.1.0-beta.5 为预发布版。升级前请备份世界和数据目录，先在副本上验证。</div>
-  <div class="sub">Hub 与 Fabric 暂停维护，保留历史下载和使用文档。</div>
+  <div class="sub">Fabric 1.21.1 已随 beta5 完成最后维护。Hub 也完成最后一次前端与接口收尾，二者随后暂停开发。</div>
 </div>
 
 <div class="vk-features">
